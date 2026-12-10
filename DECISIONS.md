@@ -52,3 +52,12 @@ Une ligne = une décision + son « parce que ».
 - **Le contrôle est fait dans un middleware, avant les routes**, parce qu'une requête refusée ne doit pas coûter de requête SQL.
 - **Au-delà : 429 + `Retry-After`** (et `RateLimit-Limit` / `RateLimit-Remaining` sur chaque réponse), parce que le client sait quand réessayer au lieu de boucler.
 - **Avec 3 serveurs** : le compteur en mémoire ne marche plus (chaque serveur aurait sa propre limite, donc 300 au lieu de 100). Il faut un compteur partagé dans **Redis** (`INCR` + `EXPIRE` sur la clé `client:fenêtre`), atomique et très rapide, consulté par les 3 serveurs avant la base. Ici, un seul serveur, donc compteur en mémoire.
+
+## Étape 7 — Une évolution sans casse
+- **Codes promo ajoutés dans `/v1`, sans `/v2`**, parce que le changement est seulement additif : un champ facultatif en entrée et trois nouveaux champs en sortie, donc les 40 000 applis installées continuent de marcher sans mise à jour.
+- **`totalCents` garde son sens « montant à payer » ; la remise va dans les nouveaux champs `subtotalCents` / `discountCents` / `promoCode`**, parce que les anciennes applis affichent et paient `totalCents` : elles affichent le bon prix sans rien connaître des promos.
+- **Pas de nouveau champ obligatoire**, parce qu'un paramètre obligatoire ajouté casse tous les anciens clients (cas 7).
+- **Colonnes ajoutées en base avec `ALTER TABLE ADD COLUMN`, jamais renommées**, parce que l'ancienne base se met à jour sans perte.
+- **Code inconnu ou expiré → 422** (pas de commande créée au plein tarif en silence), parce que le client croit avoir une remise.
+- **Remise appliquée une seule fois sur le sous-total, arrondie au centime**, parce que c'est exactement le bug du cas 9.
+- **Contrat passé en 1.1.0** avec un historique, parce que le contrat doit suivre le code.

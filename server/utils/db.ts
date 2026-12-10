@@ -16,6 +16,7 @@ export function useDb(): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   migrate(db)
   seed(db)
+  db.exec('UPDATE orders SET subtotal_cents = total_cents WHERE subtotal_cents IS NULL')
   return db
 }
 
@@ -72,5 +73,28 @@ function migrate(db: DatabaseSync) {
       created_at      TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
+
+    CREATE TABLE IF NOT EXISTS promo_codes (
+      code        TEXT PRIMARY KEY,
+      percent_off INTEGER NOT NULL CHECK (percent_off BETWEEN 1 AND 100),
+      active      INTEGER NOT NULL DEFAULT 1
+    );
+  `)
+
+  // Étape 7 : colonnes ajoutées (jamais renommées ni supprimées) pour les codes promo.
+  const columns = (db.prepare('PRAGMA table_info(orders)').all() as { name: string }[]).map(c => c.name)
+  if (!columns.includes('subtotal_cents')) {
+    db.exec(`
+      ALTER TABLE orders ADD COLUMN subtotal_cents INTEGER;
+      ALTER TABLE orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE orders ADD COLUMN promo_code TEXT REFERENCES promo_codes(code);
+    `)
+  }
+  db.exec('UPDATE orders SET subtotal_cents = total_cents WHERE subtotal_cents IS NULL')
+  db.exec(`
+    INSERT OR IGNORE INTO promo_codes (code, percent_off, active) VALUES
+      ('BIENVENUE10', 10, 1),
+      ('MIAM20', 20, 1),
+      ('NOEL2025', 15, 0);
   `)
 }

@@ -6,6 +6,9 @@ export interface OrderRow {
   restaurant_id: number
   status: 'pending' | 'paid'
   total_cents: number
+  subtotal_cents: number
+  discount_cents: number
+  promo_code: string | null
   created_at: string
 }
 
@@ -17,7 +20,7 @@ interface ItemRow {
   quantity: number
 }
 
-export const ORDER_COLUMNS = 'id, user_id, restaurant_id, status, total_cents, created_at'
+export const ORDER_COLUMNS = 'id, user_id, restaurant_id, status, total_cents, subtotal_cents, discount_cents, promo_code, created_at'
 
 /** Transforme des lignes SQL en réponses JSON (liste blanche des champs exposés). */
 export function toOrderDtos(db: DatabaseSync, rows: OrderRow[]) {
@@ -40,5 +43,9 @@ export function toOrderDtos(db: DatabaseSync, rows: OrderRow[]) {
     totalCents: row.total_cents,
     currency: 'EUR' as const,
     createdAt: row.created_at,
+    // Ajoutés en 1.1.0 (codes promo) : nouveaux champs uniquement, totalCents garde son sens « montant à payer ».
+    subtotalCents: row.subtotal_cents,
+    discountCents: row.discount_cents,
+    promoCode: row.promo_code,
   }))
 }

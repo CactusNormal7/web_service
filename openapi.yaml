@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -12,6 +12,12 @@ info:
     - **Erreurs** : format Problem Details (RFC 9457), `Content-Type: application/problem+json`, même forme partout.
     - **Rate limiting** : 100 requêtes / 60 s par client (`X-Api-Key` si présent, sinon IP). Au-delà : `429` + `Retry-After`.
     - Pas d'authentification pour l'instant (Bloc 2).
+
+    Historique :
+    - **1.1.0** — codes promo. Ajouts uniquement (rien de renommé ni supprimé, `/v1` reste compatible) :
+      champ facultatif `promoCode` à la création, champs `subtotalCents`, `discountCents`, `promoCode` dans `Order`.
+      `totalCents` garde son sens : le montant à payer.
+    - **1.0.0** — première version.
 servers:
   - url: http://localhost:3000/v1
 
@@ -181,6 +187,9 @@ components:
         totalCents: { type: integer, description: Montant à payer en centimes d'euro }
         currency: { type: string, const: EUR }
         createdAt: { type: string, format: date-time, description: ISO 8601 UTC }
+        subtotalCents: { type: integer, description: "Ajouté en 1.1.0. Total avant remise, en centimes d'euro" }
+        discountCents: { type: integer, description: "Ajouté en 1.1.0. Remise en centimes d'euro (0 sans code)" }
+        promoCode: { type: [string, 'null'], description: Ajouté en 1.1.0. Code promo appliqué, null sinon }
 
     OrderPage:
       type: object
@@ -211,6 +220,10 @@ components:
             properties:
               dishId: { type: integer, minimum: 1 }
               quantity: { type: integer, minimum: 1, maximum: 50 }
+        promoCode:
+          type: string
+          description: "Ajouté en 1.1.0, facultatif. Code promo (insensible à la casse). Inconnu ou expiré → 422"
+          example: BIENVENUE10
 
     Payment:
       type: object
