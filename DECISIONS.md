@@ -11,3 +11,44 @@ Une ligne = une décision + son « parce que ».
 - **Erreurs en Problem Details (RFC 9457)**, parce que c'est un standard : une seule forme d'erreur, lisible par n'importe quel client.
 - **Routes** : `GET /v1/orders`, `GET /v1/orders/{id}`, `POST /v1/restaurants/{id}/orders`, `POST /v1/orders/{id}/payments`, `GET /v1/users/{id}`, parce que ce sont des noms au pluriel avec l'action dans le verbe, et qu'une commande appartient à un restaurant.
 - **Le paiement est une ressource (`/payments`) créée en POST**, parce que payer crée quelque chose (un débit), ce n'est pas une modification de la commande.
+
+## Étape 1 — Les cinq routes
+- **Création d'une commande → `201 Created` + en-tête `Location`**, parce que le client sait qu'une ressource a été créée et où la relire.
+- **Le prix est recalculé depuis la table `dishes`**, parce qu'un prix envoyé par le client peut être modifié.
+- **Données de démo générées au démarrage (25 restaurants, 200 utilisateurs, 5 000 commandes) avec un générateur déterministe**, parce que tout le monde obtient la même base, et donc les mêmes captures.
+
+## Étape 2 — Des erreurs qui disent la vérité
+- **Un seul point de sortie des erreurs (`server/error.ts`)**, parce qu'une erreur prévue (404, 422…) ou imprévue (500) sort alors toujours avec la même forme.
+- **JSON illisible → 400, JSON lisible mais métier refusé (panier vide, plat d'un autre restaurant) → 422**, parce que le 400 veut dire « je n'ai pas compris » et le 422 « j'ai compris mais je refuse ».
+- **Le corps est lu en texte puis parsé dans un `try`**, parce qu'un `JSON.parse` qui plante ne doit jamais donner un 500.
+- **Un 500 ne renvoie qu'un message générique**, parce qu'une stack trace donne des infos à un attaquant.
+
+## Étape 3 — Une liste qui ne déborde jamais
+- **Pagination par curseur, 20 par défaut, 100 maximum ; une demande plus grande est ramenée à 100 (pas d'erreur)**, parce que le client reçoit quand même une réponse utile et que `page.limit` lui dit ce qui a été appliqué.
+- **Curseur plutôt que numéro de page**, parce que `OFFSET 4900` fait lire 4 900 lignes pour rien, et que les pages ne se décalent pas quand une commande arrive.
+- **Requête SQL réellement exécutée** (on lit `limit + 1` lignes pour savoir s'il y a une page suivante) :
+  ```sql
+  SELECT id, user_id, restaurant_id, status, total_cents, created_at
+  FROM orders WHERE id < :cursor ORDER BY id DESC LIMIT :limit + 1;
+  SELECT ... FROM order_items WHERE order_id IN (...ids de la page);
+  ```
+  Les lignes de commande sont chargées en une seule requête pour la page, pas une par commande (pas de N+1).
+
+## Étape 4 — Un paiement qu'on peut rejouer
+- **`Idempotency-Key` obligatoire, sinon 400**, parce que sans clé le serveur ne peut pas reconnaître un nouvel essai, et le cas 4 (trois dons) recommence.
+- **Clé stockée en `UNIQUE` dans `payments` avec le code et le corps de la réponse**, parce que le rejeu renvoie exactement la même réponse sans refaire le débit, et que la base refuse un doublon même en cas de bug.
+- **Paiement, mise à jour de la commande et réponse enregistrés dans la même transaction**, parce qu'on n'a jamais un débit sans clé enregistrée (ou l'inverse).
+- **Nouvelle clé sur une commande non payée → nouveau paiement ; nouvelle clé sur une commande déjà payée → 409**, parce qu'une nouvelle clé veut dire une nouvelle demande, mais qu'une commande ne se paie qu'une fois.
+- **Même clé pour une autre commande → 422**, parce qu'une clé ne doit désigner qu'une seule demande.
+- **Le montant est calculé par le serveur**, parce que le client ne doit pas choisir combien il paie.
+
+## Étape 5 — Un profil sans fuite
+- **Le `SELECT` ne lit que `id, display_name, created_at`**, parce qu'un champ qu'on ne lit pas ne peut pas fuiter, même si quelqu'un fait un `return user` par erreur plus tard.
+- **Les commandes renvoient `userId`, jamais l'objet utilisateur**, parce qu'aucune autre route ne doit renvoyer un utilisateur complet.
+
+## Étape 6 — Un compteur à l'entrée
+- **On compte par `X-Api-Key` si elle est envoyée, sinon par IP**, parce qu'une école entière derrière une seule IP ne doit pas être bloquée à cause d'un seul client.
+- **100 requêtes / 60 s par client**, parce qu'un humain ne fait pas plus d'une requête par seconde en moyenne, et qu'un script qui boucle est arrêté vite.
+- **Le contrôle est fait dans un middleware, avant les routes**, parce qu'une requête refusée ne doit pas coûter de requête SQL.
+- **Au-delà : 429 + `Retry-After`** (et `RateLimit-Limit` / `RateLimit-Remaining` sur chaque réponse), parce que le client sait quand réessayer au lieu de boucler.
+- **Avec 3 serveurs** : le compteur en mémoire ne marche plus (chaque serveur aurait sa propre limite, donc 300 au lieu de 100). Il faut un compteur partagé dans **Redis** (`INCR` + `EXPIRE` sur la clé `client:fenêtre`), atomique et très rapide, consulté par les 3 serveurs avant la base. Ici, un seul serveur, donc compteur en mémoire.
