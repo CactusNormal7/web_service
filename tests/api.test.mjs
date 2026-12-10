@@ -189,7 +189,7 @@ test('code promo : remise appliquée une seule fois ; sans code, rien ne change'
   assertProblem(await createOrder(api, { promoCode: 'NOEL2025' }), 422)
 })
 
-test('bonus livreur : 50 positions d\'un coup → 429 pour lui seul, les autres livreurs passent', async () => {
+test('bonus livreur : 20 positions d\'un coup → 429 pour lui seul, les autres livreurs passent', async () => {
   const api = client()
   const send = (driverId, lat) => api(`/drivers/${driverId}/position`, { method: 'PUT', body: { lat, lng: 5.9 } })
 

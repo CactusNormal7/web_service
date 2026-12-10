@@ -1,75 +1,72 @@
-# Nuxt Minimal Starter
+# Miamzy API — TP Web services
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+API de livraison de repas (TP « Diagnostiquer, puis construire », partie 2).
 
-## Setup
+| Fichier | Contenu |
+|---|---|
+| `TP/PARTIE_1.md`, `TP/PARTIE_2.md` | Consignes du TP |
+| `TP/CASE_*.md` | Partie 1 — réponses aux 10 études de cas |
+| `openapi.yaml` | Contrat de l'API (OpenAPI 3.1), écrit avant le code |
+| `DECISIONS.md` | Journal des décisions, étape par étape |
+| `preuves/` | Preuve de chaque étape (1 à 8 + bonus) |
+| `tests/api.test.mjs` | Tests automatisés |
 
-Make sure to install dependencies:
+## Stack
+
+Nuxt 4 (serveur Nitro) + TypeScript, base SQLite via `node:sqlite` (natif dans Node, rien à installer).
+
+## Lancer l'API
+
+Prérequis : Node ≥ 22.13 et pnpm.
 
 ```bash
-# npm
-npm install
-
-# pnpm
 pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
+pnpm dev                 # http://localhost:3000/v1 (rechargement à chaud)
+# ou en mode prod :
+pnpm build && pnpm start
 ```
 
-## Development Server
+Au premier démarrage, la base `.data/db.sqlite` est créée et remplie (25 restaurants, 200 utilisateurs, 5 000 commandes).
+Pour repartir de zéro : `rm -rf .data`.
 
-Start the development server on `http://localhost:3000`:
+Variables d'environnement (facultatives) : `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
+
+## Routes
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| GET | `/v1/orders?limit=&cursor=` | Lister les commandes (20 par défaut, 100 max) |
+| GET | `/v1/orders/{id}` | Voir une commande |
+| POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
+| POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
+| GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
+| GET | `/v1/users/{id}` | Profil public |
+| PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur |
+
+Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Problem Details (RFC 9457). Détails dans `openapi.yaml`.
+
+Exemple :
 
 ```bash
-# npm
-npm run dev
+curl -X POST http://localhost:3000/v1/restaurants/1/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"userId": 1, "items": [{"dishId": 1, "quantity": 2}], "promoCode": "BIENVENUE10"}'
 
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
+curl -X POST http://localhost:3000/v1/orders/5001/payments -H 'Idempotency-Key: 3b7e9c1d-0001'
 ```
 
-## Production
-
-Build the application for production:
+## Lancer les tests
 
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+pnpm test
 ```
 
-Locally preview production build:
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 12 tests avec `node --test`.
+
+## Regénérer les preuves
 
 ```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
+pnpm build && scripts/preuves.sh       # preuves/etape-1 à 7 + bonus
+scripts/rate-limit-loop.sh             # boucle de 200 requêtes (API lancée sur :3000)
+node scripts/drivers-demo.mjs          # démo des 2 livreurs (API lancée sur :3000)
 ```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
