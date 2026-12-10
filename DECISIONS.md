@@ -61,3 +61,14 @@ Une ligne = une décision + son « parce que ».
 - **Code inconnu ou expiré → 422** (pas de commande créée au plein tarif en silence), parce que le client croit avoir une remise.
 - **Remise appliquée une seule fois sur le sous-total, arrondie au centime**, parce que c'est exactement le bug du cas 9.
 - **Contrat passé en 1.1.0** avec un historique, parce que le contrat doit suivre le code.
+
+## Étape 8 — Le filet de sécurité
+- **Tests avec `node:test` (intégré à Node), lancés par `pnpm test`**, parce qu'il n'y a aucune dépendance à installer et qu'une seule commande build puis teste.
+- **Les tests démarrent le vrai serveur de prod sur une base neuve dans un dossier temporaire**, parce qu'on teste ce qui tourne vraiment (middleware, gestion d'erreurs, SQL) et que chaque run part du même état.
+- **Chaque test vérifie le résultat métier, pas seulement le code HTTP** (nombre de paiements en base, champs du profil, montant après remise), parce qu'un test qui ne regarde que le 200 dit toujours oui (cas 9).
+- **Chaque test a sa propre `X-Api-Key`**, parce que sinon le test du rate limit bloquerait les autres.
+
+## Bonus étape 9 — Le téléphone du livreur
+- **`PUT /v1/drivers/{id}/position`**, parce qu'on remplace la position courante : renvoyer deux fois la même position ne change rien (idempotent).
+- **Limite propre à chaque livreur : 3 positions / 5 s, vérifiée avant de lire le corps**, parce qu'un livreur normal en envoie une toutes les 5 s (+ marge réseau) et qu'un livreur bugué ne doit bloquer que lui.
+- **Positions gardées en mémoire, pas en base**, parce qu'on n'a besoin que de la dernière, qu'elle est périmée en quelques secondes, et que des milliers d'écritures par minute ne doivent pas ralentir les commandes. Avec plusieurs serveurs : Redis avec une expiration de 30 s.

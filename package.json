@@ -7,11 +7,16 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test": "nuxt build && node --test tests/",
+    "start": "node .output/server/index.mjs"
   },
   "dependencies": {
     "nuxt": "^4.6.4",
     "vue": "^3.5.45",
     "vue-router": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
