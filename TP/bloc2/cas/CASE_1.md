@@ -24,7 +24,20 @@ app.get('/v1/bulletins/:id', verifierJeton, async (req, res) => {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Elle reçoit le bulletin d'un autre élève.
+
+2. La route vérifie que Léa est connectée et que le bulletin existe, mais pas que le bulletin est le sien.
+
+3. Quelques secondes : un script qui fait défiler les numéros récupère les bulletins de toute l'école.
+
+4.
+```javascript
+app.get('/v1/bulletins/:id', verifierJeton, async (req, res) => {
+  const bulletin = await db.bulletins.findOne({ id: req.params.id, eleveId: req.user.id });
+  if (!bulletin) return res.status(404).end();
+  res.json(bulletin);
+});
+```
+On renvoie 404 : on ne confirme même pas que le bulletin existe.
+
+Règle 1 : « Connecté ne veut pas dire autorisé. »
