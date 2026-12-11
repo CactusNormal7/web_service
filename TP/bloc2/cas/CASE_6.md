@@ -29,7 +29,24 @@ app.post('/v1/billets', verifierJeton, async (req, res) => {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Le tarif `agent` n'existe pas, le prix est envoyé par le client (0), et `valide: true` est un champ qu'il n'a pas à envoyer.
+
+2. L'attaquant n'utilise pas l'appli : il envoie directement la requête qu'il veut à l'API.
+
+3. Le client envoie seulement `trajet` et `tarif` ; le serveur calcule `prix`, `valide` et `userId`.
+
+4.
+```javascript
+const TARIFS = ['plein', 'jeune', 'senior'];
+
+app.post('/v1/billets', verifierJeton, async (req, res) => {
+  const { trajet, tarif } = req.body;
+  if (!TARIFS.includes(tarif)) return erreur(res, 422, 'Tarif inconnu');
+  const prix = await calculerPrix(trajet, tarif);
+  const billet = await db.billets.insert({ trajet, tarif, prix, valide: false, userId: req.user.id });
+  res.status(201).json(billet);
+});
+```
+Un tarif inconnu renvoie `422 Unprocessable Content`.
+
+Règle 6 : « Le formulaire aide, l'API vérifie. »
