@@ -27,7 +27,15 @@ function utilisateurCourant(req) {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Elle décode le contenu du jeton et le lit, sans jamais vérifier la signature.
+
+2. Il copie son jeton, décode le morceau du milieu, remplace `"membre"` par `"coach"`, le réencode, le recolle et l'envoie : l'API l'accepte.
+
+3. Il manque l'expiration (`exp`) : un jeton volé marche pour toujours.
+
+4. Vérifier l'algorithme attendu, puis la signature avec la clé, puis l'expiration, et seulement ensuite lire `sub` et `role` ; sinon 401.
+```javascript
+const contenu = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+```
+
+Règle 3 : « Un jeton se vérifie à chaque requête. »
