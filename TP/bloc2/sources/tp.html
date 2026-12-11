@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TP — Attaquer, puis sécuriser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js"></script>
+    <script>
+        if (window.tailwind) tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','sans-serif'], mono: ['JetBrains Mono','monospace'] } } } }
+    </script>
+    <link href="../../css/tp.css" rel="stylesheet">
+    <link href="../../css/navbar.css" rel="stylesheet">
+    <style>
+        .task-card { transition: all 0.3s ease; }
+        .task-card.done { opacity: 0.55; }
+        .task-card.done .task-title { text-decoration: line-through; color: #94a3b8; }
+        .checkbox { width: 28px; height: 28px; min-width: 28px; border: 2px solid #cbd5e1; border-radius: 8px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; background: white; }
+        .checkbox:hover { border-color: #6366f1; }
+        .checkbox.checked { background: linear-gradient(135deg, #6366f1, #22d3ee); border-color: #6366f1; }
+        .checkbox.checked::after { content: '\2713'; color: white; font-weight: 900; font-size: 16px; }
+        .diff-star { color: #f59e0b; font-size: 14px; }
+        .diff-star.empty { color: #e2e8f0; }
+        #progress-bar { position: fixed; top: 56px; left: 0; right: 0; z-index: 30; border-bottom: 1px solid #e2e8f0; padding: 12px 24px; backdrop-filter: blur(10px); background: rgba(255,255,255,0.95); }
+        .progress-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #22d3ee); transition: width 0.4s ease; }
+        .section-anchor { scroll-margin-top: 130px; }
+        pre[class*="language-"] { margin: 0 !important; font-size: 0.8rem !important; border-radius: 12px; }
+        .codewrap { position: relative; margin-top: 16px; }
+        .codewrap pre { background: #1e293b; color: #e2e8f0; padding: 16px; overflow: auto; font-family: 'JetBrains Mono', monospace; }
+        .codewrap .copy { position: absolute; top: 8px; right: 8px; z-index: 2; font-size: 11px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); padding: 3px 10px; border-radius: 6px; cursor: pointer; }
+        .codewrap .copy:hover { background: #6366f1; color: white; }
+        .fact { font-size: 12px; font-weight: 600; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; padding: 3px 10px; border-radius: 999px; }
+        .dl { display: inline-flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: white; background: #4f46e5; padding: 8px 14px; border-radius: 10px; text-decoration: none; }
+        .dl:hover { background: #4338ca; }
+        code:not([class]) { font-family: 'JetBrains Mono', monospace; font-size: .85em; background: #eef2ff; color: #3730a3; padding: 1px 6px; border-radius: 4px; }
+        details summary { list-style: none; } details summary::before { content: '\25B8\00a0'; } details[open] summary::before { content: '\25BE\00a0'; }
+        .toc a { display: block; padding: 10px 14px; border-radius: 12px; border: 1px solid #e2e8f0; background: white; font-size: 14px; font-weight: 600; color: #334155; }
+        .toc a:hover { border-color: #6366f1; color: #4f46e5; }
+        .toc small { display: block; font-weight: 400; color: #94a3b8; font-size: 12px; }
+
+        .blk-t { font-size: .875rem; font-weight: 700; margin-bottom: .5rem; }
+        .toc a small { margin-top: 2px; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+<nav class="site-navbar">
+    <div class="nav-breadcrumb">
+        <a href="../../index.html">Accueil</a><span class="sep">/</span><a href="../index.html">Web services</a><span class="sep">/</span><span class="current">Bloc 2 &mdash; TP</span>
+    </div>
+    <div class="nav-links">
+        <a href="presentation.html" class="nav-link">Pr&eacute;sentation</a>
+        <a href="tp.html" class="nav-link active">TP</a>
+    </div>
+</nav>
+
+<div id="progress-bar">
+    <div class="max-w-5xl mx-auto flex items-center gap-4">
+        <div class="flex-1">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-gray-700">Votre progression</span>
+                <span class="text-xs text-gray-500"><span id="progress-done">0</span> / <span id="progress-total">21</span> t&acirc;ches</span>
+            </div>
+            <div class="progress-track"><div id="progress-fill" class="progress-fill" style="width:0%"></div></div>
+        </div>
+        <button id="reset-btn" class="text-xs text-gray-500 hover:text-red-600 font-medium" title="R&eacute;initialiser">Reset</button>
+    </div>
+</div>
+
+<section class="bg-gradient-to-br from-slate-900 via-indigo-900 to-cyan-900 text-white py-16 px-6 mt-0">
+    <div class="max-w-5xl mx-auto pt-16">
+        <p class="text-indigo-300 text-sm font-semibold tracking-widest uppercase mb-3">TP en groupe &mdash; Web services &mdash; M2 Full Stack &mdash; Bloc 2</p>
+        <h1 class="text-4xl md:text-5xl font-black mb-4">Attaquer, <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 to-cyan-300">puis s&eacute;curiser</span></h1>
+        <p class="text-xl text-gray-300 mb-6">D'abord, neuf API fragiles &agrave; analyser : o&ugrave; est la faille, et ce qu'un attaquant en fait. Ensuite, la v&ocirc;tre, celle du TP 1, &agrave; rendre solide.</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center"><p class="text-2xl font-black text-amber-300">9</p><p class="text-xs text-gray-400 mt-1">&Eacute;tudes de cas</p></div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center"><p class="text-2xl font-black text-cyan-300">11</p><p class="text-xs text-gray-400 mt-1">&Eacute;tapes de s&eacute;curisation</p></div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center"><p class="text-2xl font-black text-indigo-300">Libre</p><p class="text-xs text-gray-400 mt-1">Langage et framework</p></div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center"><p class="text-2xl font-black text-rose-300">8</p><p class="text-xs text-gray-400 mt-1">R&egrave;gles du cours</p></div>
+        </div>
+    </div>
+</section>
+
+<main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+
+<section>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-4">Comment &ccedil;a marche</h2>
+        <div class="toc grid grid-cols-1 md:grid-cols-2 gap-3">
+            <a href="#partie1"><span class="text-amber-600">Partie 1</span> &middot; &Eacute;tudes de cas<small>9 cas &middot; environ 2 h &middot; sans code, sans IA</small></a>
+            <a href="#partie2"><span class="text-cyan-600">Partie 2</span> &middot; S&eacute;curiser votre API<small>11 &eacute;tapes et 1 bonus &middot; environ 6 h &middot; langage libre</small></a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+            <div>
+                <h3 class="font-bold text-gray-900 mb-3">L'organisation</h3>
+                <ul class="text-sm text-gray-700 space-y-2">
+                    <li>&#8226; <strong>Les m&ecirc;mes groupes</strong> et le m&ecirc;me d&eacute;p&ocirc;t Git que pour le TP 1</li>
+                    <li>&#8226; Vous partez de <strong>votre API du TP 1</strong>, telle qu'elle est. Il faut au minimum les cinq routes qui r&eacute;pondent</li>
+                    <li>&#8226; Cochez chaque t&acirc;che termin&eacute;e : c'est sauvegard&eacute; dans votre navigateur</li>
+                    <li>&#8226; <span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &agrave; faire &nbsp; <span class="diff-star">&#9733;</span><span class="diff-star empty">&#9733;</span><span class="diff-star empty">&#9733;</span> bonus</li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="font-bold text-gray-900 mb-3">Ce qu'il vous faut</h3>
+                <ul class="text-sm text-gray-700 space-y-2">
+                    <li>&#8226; Votre projet du TP 1, qui d&eacute;marre</li>
+                    <li>&#8226; Un outil pour appeler une API : Bruno, Postman ou curl</li>
+                    <li>&#8226; Une biblioth&egrave;que JWT et une biblioth&egrave;que de hachage de mots de passe pour votre langage</li>
+                    <li>&#8226; Les slides du bloc 2 sous les yeux</li>
+                </ul>
+            </div>
+        </div>
+        <div class="callout callout-warning mt-6">
+            <p class="text-sm text-amber-800"><strong>La r&egrave;gle du TP.</strong> Une faille se d&eacute;crit par ce qu'un attaquant peut en faire. &laquo; Il manque une v&eacute;rification &raquo; vaut z&eacute;ro. &laquo; En changeant un chiffre dans l'URL, n'importe quel &eacute;l&egrave;ve lit les bulletins de toute l'&eacute;cole &raquo; vaut tous les points.</p>
+        </div>
+        <div class="callout callout-info mt-3">
+            <p class="text-sm text-blue-800"><strong>Et l'IA ?</strong> M&ecirc;me r&egrave;gle qu'au TP 1. Interdite en partie 1. Autoris&eacute;e en partie 2 : vous d&eacute;cidez, elle ex&eacute;cute, vous tenez le journal de prompts, et vous savez expliquer chaque ligne rendue. Relisez ce qu'elle produit avec les 8 r&egrave;gles en t&ecirc;te.</p>
+        </div>
+    </div>
+</section>
+
+<section id="partie1" class="section-anchor space-y-6">
+    <div class="flex items-center gap-4">
+        <div class="step-badge bg-amber-100 text-amber-700">1</div>
+        <div><h2 class="text-2xl font-bold text-gray-900">&Eacute;tudes de cas</h2><p class="text-sm text-gray-500">Environ 2 h &middot; sans code &agrave; ex&eacute;cuter, sans IA</p></div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <p class="text-sm text-gray-700 leading-relaxed">Neuf situations tir&eacute;es de projets diff&eacute;rents : une &eacute;cole, une salle de sport, une billetterie&hellip; &Agrave; chaque fois, un bout de code, un &eacute;change HTTP ou un historique Git. <strong>Aucun cas ne nomme la faille</strong> : c'est &agrave; vous de la reconna&icirc;tre. Mettez-vous &agrave; la place de l'attaquant.</p>
+        <p class="text-sm text-gray-700 leading-relaxed mt-3">Les extraits sont &eacute;crits en JavaScript. Lisez-les comme du pseudo-code : la faille serait la m&ecirc;me en PHP, en Java ou en Python.</p>
+        <p class="blk-t text-gray-900 mt-4">Votre fichier de r&eacute;ponses</p>
+        <div class="codewrap"><button class="copy" onclick="copyCode(this,'c-reponses')">Copier</button><pre><code id="c-reponses" class="language-markdown"># Études de cas, bloc 2 — Groupe : ..............
+
+## Cas 1
+- Le problème :
+- Ce que l&#x27;attaquant peut faire, concrètement :
+- La règle du cours :
+- Notre correction :
+
+## Cas 2
+...
+</code></pre></div>
+    </div>
+    
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS01">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS01')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 1</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Le bulletin de L&eacute;a</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Intranet d'une &eacute;cole</p>
+                <p class="text-sm text-gray-700 leading-relaxed">L&eacute;a, &eacute;l&egrave;ve de terminale, consulte son bulletin &agrave; l'adresse <code>/v1/bulletins/2087</code>. Elle est connect&eacute;e, la route v&eacute;rifie bien son jeton.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS01')">Copier</button><pre><code id="x-CAS01" class="language-javascript">app.get(&#x27;/v1/bulletins/:id&#x27;, verifierJeton, async (req, res) =&gt; {
+  const bulletin = await db.bulletins.findById(req.params.id);
+  if (!bulletin) return res.status(404).end();
+  res.json(bulletin);
+});</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Que re&ccedil;oit L&eacute;a si elle appelle <code>/v1/bulletins/2088</code> ?</li><li>Qu'est-ce que cette route v&eacute;rifie ? Qu'est-ce qu'elle ne v&eacute;rifie pas ?</li><li>Combien de temps faut-il pour r&eacute;cup&eacute;rer les bulletins de toute l'&eacute;cole ?</li><li>&Eacute;crivez la correction. Quel code renvoyez-vous quand le bulletin n'est pas le sien, et pourquoi celui-l&agrave; ?</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; &Ecirc;tre connect&eacute; et avoir le droit, ce sont deux questions diff&eacute;rentes.</li><li>&#8226; D'o&ugrave; doit venir l'identit&eacute; de l'&eacute;l&egrave;ve : de l'URL, ou d'ailleurs ?</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS02">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS02')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 2</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Deux r&eacute;ponses, une nuit agit&eacute;e</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Boutique en ligne</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Voici deux &eacute;changes avec la route de connexion d'une boutique, et un extrait des journaux du serveur.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS02')">Copier</button><pre><code id="x-CAS02" class="language-http">POST /v1/login
+{ &quot;email&quot;: &quot;paul@mail.fr&quot;, &quot;password&quot;: &quot;azerty&quot; }
+
+HTTP/1.1 401
+{ &quot;error&quot;: &quot;Mot de passe incorrect pour ce compte&quot; }
+
+POST /v1/login
+{ &quot;email&quot;: &quot;inconnu@mail.fr&quot;, &quot;password&quot;: &quot;azerty&quot; }
+
+HTTP/1.1 404
+{ &quot;error&quot;: &quot;Aucun compte avec cet e-mail&quot; }
+
+# Journaux du serveur, cette nuit :
+# 40 000 appels a /v1/login depuis la meme adresse, entre 2 h et 5 h</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Que s'est-il pass&eacute; cette nuit ? Donnez le nom de l'attaque.</li><li>Il y a <strong>deux</strong> probl&egrave;mes dans cette route. Le second est dans les messages d'erreur : lequel ?</li><li>Qu'est-ce qu'un attaquant apprend en comparant les deux r&eacute;ponses ?</li><li>Proposez trois protections, et la r&eacute;ponse HTTP exacte que renvoie la route une fois prot&eacute;g&eacute;e.</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Au bloc 1, comment s'appelait le fait de limiter le nombre de requ&ecirc;tes ?</li><li>&#8226; Un bon message d'erreur de connexion ne dit pas ce qui est faux.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS03">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS03')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 3</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Qui es-tu ? Je te crois sur parole</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Appli d'une salle de sport</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Cette fonction est appel&eacute;e au d&eacute;but de chaque route pour savoir qui fait la requ&ecirc;te. Les jetons sont &eacute;mis &agrave; la connexion et ne sont jamais renouvel&eacute;s.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS03')">Copier</button><pre><code id="x-CAS03" class="language-javascript">function utilisateurCourant(req) {
+  const token = req.headers.authorization.split(&#x27; &#x27;)[1];
+  const contenu = JSON.parse(atob(token.split(&#x27;.&#x27;)[1]));
+  return { id: contenu.sub, role: contenu.role };
+}
+
+// Un jeton emis par l&#x27;appli, une fois decode :
+// { &quot;sub&quot;: 318, &quot;role&quot;: &quot;membre&quot; }</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Que fait exactement cette fonction avec le jeton ? Que ne fait-elle pas ?</li><li>Un membre veut devenir <code>coach</code>. D&eacute;crivez pr&eacute;cis&eacute;ment ce qu'il fait, &eacute;tape par &eacute;tape.</li><li>Regardez le contenu du jeton : quelle information manque ? Quel est le risque si un jeton est vol&eacute; ?</li><li>Que doit faire la fonction &agrave; la place ? D&eacute;crivez les v&eacute;rifications, dans l'ordre.</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Un JWT a trois parties. Combien cette fonction en utilise-t-elle ?</li><li>&#8226; Lire et v&eacute;rifier, ce n'est pas le m&ecirc;me verbe.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS04">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS04')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 4</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Le partenaire nutrition</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">La m&ecirc;me salle de sport, un an plus tard</p>
+                <p class="text-sm text-gray-700 leading-relaxed">La salle signe un partenariat avec NutriApp, une appli de suivi alimentaire. Pour aller vite, on lui donne une cl&eacute; d'API. Seuls 300 adh&eacute;rents sur 12 000 utilisent NutriApp.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS04')">Copier</button><pre><code id="x-CAS04" class="language-http">GET /v1/members/88/health-data
+X-Api-Key: partner-nutriapp-7d1f
+
+HTTP/1.1 200 OK
+{ &quot;memberId&quot;: 88, &quot;weight&quot;: 71.5, &quot;heartRate&quot;: 64, &quot;injuries&quot;: [&quot;genou&quot;] }
+
+GET /v1/members/89/health-data
+X-Api-Key: partner-nutriapp-7d1f
+
+HTTP/1.1 200 OK
+{ &quot;memberId&quot;: 89, ... }</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>&Agrave; combien d'adh&eacute;rents NutriApp a-t-elle acc&egrave;s ? &Agrave; combien devrait-elle avoir acc&egrave;s ?</li><li>Qui a donn&eacute; son accord pour que ces donn&eacute;es sortent ? Est-ce un probl&egrave;me au regard du RGPD ?</li><li>NutriApp se fait pirater et sa cl&eacute; fuit. Que faut-il faire, et quelles sont les cons&eacute;quences pour les 300 utilisateurs ?</li><li>D&eacute;crivez le fonctionnement qu'il aurait fallu : qui clique o&ugrave;, et que re&ccedil;oit NutriApp ?</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Pensez &agrave; l'&eacute;cran &laquo; Cette application souhaite acc&eacute;der &agrave; votre compte &raquo;.</li><li>&#8226; Un jeton peut &ecirc;tre limit&eacute; de trois fa&ccedil;ons : &agrave; qui, &agrave; quoi, pour combien de temps.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS05">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS05')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 5</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Le bouton invisible</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Logiciel de gestion d'un magasin</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Le bouton d'export n'appara&icirc;t que pour les administrateurs. L'&eacute;quipe consid&egrave;re donc que la fonction est prot&eacute;g&eacute;e.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS05')">Copier</button><pre><code id="x-CAS05" class="language-javascript">// Dans le front
+{user.isAdmin &amp;&amp; &lt;button onClick={exporter}&gt;Exporter tous les clients&lt;/button&gt;}
+
+// Dans l&#x27;API
+app.get(&#x27;/v1/admin/export-clients&#x27;, verifierJeton, async (req, res) =&gt; {
+  res.json(await db.clients.findAll());
+});</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Un vendeur connect&eacute; peut-il obtenir l'export ? Comment trouve-t-il l'adresse ?</li><li>O&ugrave; se trouve la r&egrave;gle de s&eacute;curit&eacute; aujourd'hui ? O&ugrave; devrait-elle &ecirc;tre ?</li><li>Quelle diff&eacute;rence avec le cas 1 ? Les deux sont des probl&egrave;mes d'autorisation, mais pas le m&ecirc;me.</li><li>&Eacute;crivez la correction, et la r&eacute;ponse HTTP re&ccedil;ue par le vendeur.</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Le code du front est t&eacute;l&eacute;charg&eacute; par tous les utilisateurs.</li><li>&#8226; Que devrait-il se passer pour une route &agrave; laquelle on a oubli&eacute; de mettre une r&egrave;gle ?</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS06">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS06')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 6</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Le tarif qui n'existe pas</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Billetterie de train</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Dans l'appli, le voyageur choisit son tarif dans une liste d&eacute;roulante. Le prix s'affiche, il valide.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS06')">Copier</button><pre><code id="x-CAS06" class="language-javascript">// Le formulaire propose une liste : tarif &quot;plein&quot;, &quot;jeune&quot; ou &quot;senior&quot;.
+// Le prix est calcule et affiche par l&#x27;appli.
+
+app.post(&#x27;/v1/billets&#x27;, verifierJeton, async (req, res) =&gt; {
+  const billet = await db.billets.insert({ ...req.body, userId: req.user.id });
+  res.status(201).json(billet);
+});
+
+// Une requete recue hier :
+// { &quot;trajet&quot;: 12, &quot;tarif&quot;: &quot;agent&quot;, &quot;prix&quot;: 0, &quot;valide&quot;: true }</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Qu'est-ce que la requ&ecirc;te re&ccedil;ue hier contient d'anormal ? Il y a trois choses.</li><li>Pourquoi la liste d&eacute;roulante n'a-t-elle rien emp&ecirc;ch&eacute; ?</li><li>Quels champs le client a-t-il le droit d'envoyer ? Lesquels doivent &ecirc;tre calcul&eacute;s par le serveur ?</li><li>&Eacute;crivez la correction, et la r&eacute;ponse HTTP pour un tarif inconnu.</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Deux listes &agrave; &eacute;crire c&ocirc;t&eacute; serveur : celle des champs, celle des valeurs.</li><li>&#8226; Un prix ne devrait jamais venir du client.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS07">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS07')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 7</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">La recherche</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Catalogue d'une biblioth&egrave;que</p>
+                <p class="text-sm text-gray-700 leading-relaxed">La barre de recherche du site appelle cette route. Elle n'est pas prot&eacute;g&eacute;e : tout le monde peut chercher un livre.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS07')">Copier</button><pre><code id="x-CAS07" class="language-javascript">app.get(&#x27;/v1/livres&#x27;, async (req, res) =&gt; {
+  const sql = &quot;SELECT * FROM livres WHERE titre LIKE &#x27;%&quot; + req.query.q + &quot;%&#x27;&quot;;
+  res.json(await db.query(sql));
+});</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>&Eacute;crivez la requ&ecirc;te SQL r&eacute;ellement envoy&eacute;e &agrave; la base quand <code>q</code> vaut <code>harry</code>.</li><li>&Eacute;crivez-la quand <code>q</code> vaut <code>%' OR '1'='1</code>. Que renvoie la base ?</li><li>La m&ecirc;me base contient une table <code>adherents</code>. Est-elle en danger ? Pourquoi ?</li><li>&Eacute;crivez la correction. Si l'&eacute;quipe utilisait un ORM, serait-elle prot&eacute;g&eacute;e d'office ?</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Le texte tap&eacute; par l'utilisateur est devenu autre chose que du texte.</li><li>&#8226; Requ&ecirc;te d'un c&ocirc;t&eacute;, donn&eacute;es de l'autre.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS08">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS08')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 8</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">&laquo; C'est bon, je l'ai retir&eacute;e &raquo;</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 12 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">D&eacute;p&ocirc;t Git public d'une startup</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Un d&eacute;veloppeur a pouss&eacute; une cl&eacute; par erreur, s'en est rendu compte, et l'a retir&eacute;e dans le commit suivant. Le d&eacute;p&ocirc;t est public.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS08')">Copier</button><pre><code id="x-CAS08" class="language-bash">$ git log --oneline
+a41c9e2 retire la cle du fichier de config
+7be0d13 ajoute l&#x27;envoi d&#x27;e-mails
+3c2f001 premier commit
+
+$ git show 7be0d13:config.js
+module.exports = {
+  MAIL_API_KEY: &quot;SG.x8Kq2vLm...&quot;,
+  DB_PASSWORD: &quot;admin123&quot;
+};</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>La cl&eacute; est-elle encore accessible ? Comment ?</li><li>Il y a un second probl&egrave;me dans ce fichier, ind&eacute;pendant de Git. Lequel ?</li><li>Quelle est la <strong>premi&egrave;re</strong> chose &agrave; faire, avant m&ecirc;me de toucher au d&eacute;p&ocirc;t ?</li><li>Comment l'&eacute;quipe aurait-elle d&ucirc; ranger ces deux valeurs ?</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Git n'oublie rien.</li><li>&#8226; Un secret qui a fuit&eacute; ne se cache pas : il se remplace.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="CAS09">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'CAS09')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-1">
+                    <span class="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded">CAS 9</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Neuf lignes, combien de failles ?</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 25 min</span>
+                </div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Synth&egrave;se</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Cette route permet &agrave; un utilisateur de modifier son profil. Elle fonctionne : les tests manuels passent. Trouvez <strong>au moins cinq failles</strong> de s&eacute;curit&eacute;, et deux d&eacute;fauts vus au bloc 1.</p>
+                <div class="codewrap"><button class="copy" onclick="copyCode(this,'x-CAS09')">Copier</button><pre><code id="x-CAS09" class="language-javascript">app.post(&#x27;/api/updateUser&#x27;, async (req, res) =&gt; {
+  const moi = jwt.decode(req.headers.authorization);
+
+  const champs = Object.entries(req.body.fields)
+    .map(([nom, valeur]) =&gt; nom + &quot;=&#x27;&quot; + valeur + &quot;&#x27;&quot;).join(&#x27;, &#x27;);
+  await db.query(&quot;UPDATE users SET &quot; + champs + &quot; WHERE id=&quot; + req.body.id);
+
+  console.log(&#x27;update par&#x27;, moi, &#x27;cle =&#x27;, process.env.JWT_SECRET);
+  res.json(await db.query(&quot;SELECT * FROM users WHERE id=&quot; + req.body.id));
+});</code></pre></div>
+                <div class="bg-indigo-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-indigo-900">&#129300; Votre analyse</p>
+                    <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Listez chaque faille : la ligne concern&eacute;e, la r&egrave;gle du cours, et ce qu'un attaquant peut faire.</li><li>Laquelle est la plus grave, selon vous ? Justifiez.</li><li>R&eacute;&eacute;crivez la route, en pseudo-code ou dans votre langage.</li><li>Quelles consignes auriez-vous donn&eacute;es &agrave; une IA pour qu'elle ne produise pas ce code ?</li></ol>
+                </div>
+                <details class="mt-3">
+                    <summary class="text-sm font-semibold text-gray-500 cursor-pointer hover:text-indigo-600">Pistes (&agrave; ouvrir seulement si vous &ecirc;tes bloqu&eacute;s)</summary>
+                    <ul class="text-sm text-gray-600 space-y-1 mt-2 pl-1"><li>&#8226; Regardez d'o&ugrave; vient l'identit&eacute;, d'o&ugrave; vient l'<code>id</code>, et ce que contient <code>fields</code>.</li><li>&#8226; Regardez aussi ce qui est &eacute;crit dans les journaux, et ce qui est renvoy&eacute;.</li></ul>
+                </details>
+            </div>
+        </div>
+    </div>
+    <div class="callout callout-success"><p class="text-sm text-green-800"><strong>Mise en commun.</strong> &Agrave; la fin de la partie 1, chaque groupe pr&eacute;sente un cas au tableau, tir&eacute; au sort. Deux minutes : la faille, ce que l'attaquant en fait, la correction.</p></div>
+</section>
+
+<section id="partie2" class="section-anchor space-y-6">
+    <div class="flex items-center gap-4">
+        <div class="step-badge bg-cyan-100 text-cyan-700">2</div>
+        <div><h2 class="text-2xl font-bold text-gray-900">S&eacute;curiser votre API</h2><p class="text-sm text-gray-500">Environ 6 heures &middot; langage libre &middot; IA autoris&eacute;e sous conditions</p></div>
+    </div>
+    <div class="spec-box">
+        <h2 class="text-xl font-bold text-gray-900 mb-3">Le sujet : Miamzy ouvre au public</h2>
+        <p class="text-sm text-gray-600 mb-4">Au TP 1, votre API &eacute;tait bien con&ccedil;ue, mais ouverte &agrave; tous : pas de compte, pas de jeton. Miamzy passe en production. Il y a maintenant de vrais clients, de vrais paiements, et quelqu'un qui va essayer.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
+            <div>
+                <p class="font-semibold text-gray-900 mb-2">Les trois r&ocirc;les</p>
+                <ul class="space-y-1">
+                    <li>&#8226; <strong>Client</strong> : commande, paie, consulte ses commandes et son profil</li>
+                    <li>&#8226; <strong>Livreur</strong> : voit les commandes qu'il livre, les marque livr&eacute;es</li>
+                    <li>&#8226; <strong>Admin</strong> : voit tout</li>
+                </ul>
+            </div>
+            <div>
+                <p class="font-semibold text-gray-900 mb-2">Ce qui est libre, ce qui ne l'est pas</p>
+                <ul class="space-y-1">
+                    <li>&#8226; <strong>Libre :</strong> le langage, les biblioth&egrave;ques, la fa&ccedil;on de faire</li>
+                    <li>&#8226; <strong>Impos&eacute; :</strong> le r&eacute;sultat attendu de chaque &eacute;tape, et le fait de pouvoir le prouver</li>
+                    <li>&#8226; Les r&eacute;sultats du TP 1 doivent toujours passer</li>
+                </ul>
+            </div>
+        </div>
+        <div class="schema-flow mt-4">
+            <div class="schema-box" style="border-color:#22d3ee;background:#ecfeff">&#128241; Client</div>
+            <div class="schema-box" style="border-color:#10b981;background:#ecfdf5">&#128757; Livreur</div>
+            <div class="schema-box" style="border-color:#f59e0b;background:#fffbeb">&#129309; Partenaire</div>
+            <div class="schema-box" style="border-color:#ef4444;background:#fef2f2">&#129399; Attaquant</div>
+            <span class="schema-arrow">&rarr;</span>
+            <div class="schema-box" style="border-color:#6366f1;background:#eef2ff">&#128268; Votre API</div>
+            <span class="schema-arrow">&rarr;</span>
+            <div class="schema-box" style="border-color:#64748b;background:#f8fafc">&#128452; Votre base</div>
+        </div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 class="font-bold text-gray-900 mb-2">Chaque &eacute;tape se lit pareil</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-gray-700">
+            <div><p class="font-semibold text-indigo-800">&#129300; &Agrave; d&eacute;cider avant de coder</p><p>Des questions. Notez vos r&eacute;ponses dans le journal de d&eacute;cisions.</p></div>
+            <div><p class="font-semibold text-emerald-800">&#127919; R&eacute;sultat attendu</p><p>Ce que votre API doit faire, ou refuser. C'est ce qui sera v&eacute;rifi&eacute;.</p></div>
+            <div><p class="font-semibold text-slate-800">&#128248; Comment vous le prouvez</p><p>Une capture ou un test, rang&eacute; dans <code>preuves/bloc2/</code>.</p></div>
+        </div>
+        <p class="blk-t text-gray-900 mt-4">Le journal de d&eacute;cisions (&agrave; la suite de celui du TP 1)</p>
+        <div class="codewrap"><button class="copy" onclick="copyCode(this,'c-decisions')">Copier</button><pre><code id="c-decisions" class="language-markdown"># Journal de décisions, bloc 2 — Groupe : ..............
+
+## Étape 1 — Comptes et rôles
+- Ce qu&#x27;on a décidé :
+- Pourquoi :
+- Ce qu&#x27;on a écarté, et pourquoi :
+
+## Étape 2
+...
+</code></pre></div>
+    </div>
+    
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE1">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE1')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 1</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Des comptes et des r&ocirc;les</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 45 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Votre API sait qui existe : des clients, des livreurs, un administrateur.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Quels r&ocirc;les, et que peut faire chacun ? &Eacute;crivez le tableau avant de coder.</li><li>Comment stockez-vous le mot de passe ? Avec quelle fonction, et pourquoi pas SHA-256 ?</li><li>Qui a le droit de cr&eacute;er un administrateur ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une route d'inscription cr&eacute;e un compte avec le r&ocirc;le <code>client</code>, quoi qu'on envoie</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>En base, aucun mot de passe n'est lisible</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Le mot de passe n'appara&icirc;t dans aucune r&eacute;ponse de l'API</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Votre jeu de donn&eacute;es contient au moins 2 clients, 1 livreur, 1 admin</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Une capture de la table des utilisateurs</li><li>&#8226; Le tableau r&ocirc;les / droits dans <code>DECISIONS.md</code></li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Pour hacher un mot de passe : bcrypt ou Argon2. Ce sont des fonctions lentes expr&egrave;s.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE2">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE2')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 2</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Une connexion qui rend un jeton</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 1 h</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> On se connecte une fois, puis on pr&eacute;sente un jeton &agrave; chaque requ&ecirc;te.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Que mettez-vous dans le jeton ? Que n'y mettez-vous surtout pas ?</li><li>Quel algorithme de signature, et pourquoi ?</li><li>Quelle dur&eacute;e de vie ? Que se passe-t-il quand il expire ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Bons identifiants : 200 et un jeton sign&eacute;, valable 15 minutes au plus</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Mauvais identifiants : 401, avec le m&ecirc;me message que le compte existe ou non</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Toutes les routes du TP 1 r&eacute;pondent 401 sans jeton</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un jeton expir&eacute; : 401</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Une capture de la connexion, une d'un appel sans jeton, une d'un appel avec un jeton expir&eacute;</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Pour tester l'expiration sans attendre 15 minutes, rendez la dur&eacute;e configurable.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE3">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE3')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 3</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Un jeton qu'on ne peut pas modifier</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 20 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Vous rejouez l'incident 3 du cours contre votre propre API.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Votre code lit-il le jeton, ou le v&eacute;rifie-t-il ? Cherchez la ligne.</li><li>Que fait votre API d'un jeton sans signature ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un jeton dont on a chang&eacute; le r&ocirc;le &agrave; la main : 401</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un jeton sans signature : 401</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un jeton sign&eacute; avec une autre cl&eacute; : 401</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Les trois requ&ecirc;tes et leurs r&eacute;ponses, dans <code>preuves/</code></li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Le site jwt.io permet de d&eacute;coder et de modifier un jeton &agrave; la main.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE4">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE4')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 4</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Chacun ses commandes</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 40 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Un client ne voit que ce qui est &agrave; lui.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>D'o&ugrave; vient l'identit&eacute; du client dans vos requ&ecirc;tes &agrave; la base ?</li><li>Que voit un livreur ? Un admin ?</li><li>404 ou 403 quand la commande est &agrave; quelqu'un d'autre ? Justifiez.</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>La liste des commandes ne contient que celles du client connect&eacute;</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Consulter la commande d'un autre : 404 (ou 403 si vous le justifiez)</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Consulter le profil d'un autre : m&ecirc;me r&eacute;ponse</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Payer la commande d'un autre : refus&eacute;</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Deux comptes clients, les m&ecirc;mes requ&ecirc;tes avec chacun, c&ocirc;te &agrave; c&ocirc;te</li></ul>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE5">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE5')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 5</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Des routes r&eacute;serv&eacute;es</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 30 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Certaines actions ne sont pas pour tout le monde.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Quelles routes sont r&eacute;serv&eacute;es, et &agrave; quel r&ocirc;le ?</li><li>O&ugrave; placez-vous le contr&ocirc;le pour ne jamais l'oublier sur une nouvelle route ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une route admin liste toutes les commandes de tous les clients</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Appel&eacute;e par un client : 403</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Appel&eacute;e sans jeton : 401</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un livreur peut passer une commande &agrave; &laquo; livr&eacute;e &raquo;, un client non</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Les trois appels &agrave; la route admin (admin, client, sans jeton)</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Visez le refus par d&eacute;faut : une route sans r&egrave;gle doit &ecirc;tre ferm&eacute;e, pas ouverte.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE6">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE6')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 6</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Une connexion qu'on ne peut pas forcer</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 30 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Vous rejouez l'incident 2 : essayer des mots de passe en s&eacute;rie.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Comptez-vous les &eacute;checs par compte, par adresse IP, ou les deux ?</li><li>Combien d'essais, et quel d&eacute;lai de blocage ?</li><li>Votre limite du TP 1 (&eacute;tape 6) suffit-elle pour cette route ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Apr&egrave;s 5 &eacute;checs sur le m&ecirc;me compte : 429, avec l'en-t&ecirc;te <code>Retry-After</code></span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Pendant le blocage, m&ecirc;me le bon mot de passe est refus&eacute;</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Les &eacute;checs sont not&eacute;s dans les journaux du serveur, sans le mot de passe tent&eacute;</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; La s&eacute;rie de 6 appels, avec les r&eacute;ponses</li></ul>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE7">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE7')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 7</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Des champs et des valeurs v&eacute;rifi&eacute;s</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 40 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> L'API n'accepte que ce qui est pr&eacute;vu.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Pour chaque route d'&eacute;criture : quels champs le client peut-il envoyer ?</li><li>Pour chaque champ : quelles valeurs sont permises ?</li><li>Qu'est-ce qui doit &ecirc;tre calcul&eacute; par le serveur et jamais re&ccedil;u du client ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Modifier son profil en envoyant <code>"role": "admin"</code> : le r&ocirc;le ne change pas</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Cr&eacute;er une commande avec une quantit&eacute; n&eacute;gative : 422</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Cr&eacute;er une commande en envoyant son propre prix : le prix envoy&eacute; est ignor&eacute;</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Un statut de commande qui n'existe pas : 422</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Les quatre requ&ecirc;tes et leurs r&eacute;ponses</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Votre contrat du TP 1 d&eacute;crit d&eacute;j&agrave; les champs et les valeurs. Servez-vous-en.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE8">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE8')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 8</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Une recherche sans injection</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 40 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Vous ajoutez une recherche, et vous v&eacute;rifiez qu'on ne peut rien lui faire dire d'autre.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Comment votre code construit-il la requ&ecirc;te envoy&eacute;e &agrave; la base ?</li><li>Si vous utilisez un ORM : y a-t-il du SQL brut quelque part dans votre projet ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une route cherche les restaurants par nom : <code>?q=piz</code> renvoie les pizzerias</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span><code>?q=' OR '1'='1</code> renvoie 0 r&eacute;sultat, pas toute la table</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Aucune requ&ecirc;te de votre projet n'est construite en collant du texte re&ccedil;u</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Les deux recherches et leurs r&eacute;ponses</li><li>&#8226; La ligne de code qui construit la requ&ecirc;te</li></ul>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE9">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE9')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 9</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Aucun secret dans le code</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 20 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Votre d&eacute;p&ocirc;t peut devenir public demain sans danger.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Quels sont vos secrets ? Listez-les tous.</li><li>O&ugrave; vivent-ils, et comment un nouveau membre du groupe les r&eacute;cup&egrave;re-t-il ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>La cl&eacute; de signature et le mot de passe de la base ne sont nulle part dans le code</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Le fichier de secrets est ignor&eacute; par Git, un fichier d'exemple sans valeurs est fourni</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>L'historique Git ne contient aucun secret</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>La cl&eacute; de signature fait au moins 32 caract&egrave;res al&eacute;atoires</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Le r&eacute;sultat d'une recherche de vos secrets dans tout l'historique Git</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Si un secret est d&eacute;j&agrave; dans l'historique : on le change. Le supprimer du fichier ne suffit pas.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE10">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE10')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 10</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Un jeton partenaire en lecture seule</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 40 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Un partenaire, une appli de statistiques pour restaurateurs, doit pouvoir lire des commandes sans rien pouvoir modifier.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Comment votre jeton dit-il ce qu'il autorise ?</li><li>O&ugrave; v&eacute;rifiez-vous ce droit ?</li><li>Comment retirez-vous l'acc&egrave;s &agrave; ce partenaire sans toucher aux autres ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Vous pouvez &eacute;mettre un jeton limit&eacute; &agrave; la lecture des commandes d'un restaurant</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Avec ce jeton, lire les commandes de ce restaurant : 200</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Avec ce jeton, cr&eacute;er ou payer une commande : 403</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Avec ce jeton, lire les commandes d'un autre restaurant : 403 ou 404</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Les trois appels avec le jeton partenaire</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> On ne vous demande pas tout OAuth 2 : seulement l'id&eacute;e du jeton limit&eacute;. L'&eacute;cran d'autorisation, c'est pour le bonus.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE11">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE11')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 11</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Les tests de s&eacute;curit&eacute;</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span><span class="diff-star">&#9733;</span> &nbsp;&#9201; 45 min</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Chaque attaque du cours devient un test qui tourne tout seul.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Quelles attaques testez-vous ? Une par r&egrave;gle au minimum.</li><li>Comment cr&eacute;ez-vous les comptes et les jetons n&eacute;cessaires aux tests ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Au moins 6 tests automatis&eacute;s, chacun rejoue une attaque et v&eacute;rifie le refus</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une seule commande lance tous les tests, ceux du TP 1 compris</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Le README explique comment lancer l'API, les tests, et cr&eacute;er les comptes de d&eacute;mo</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; La sortie de la commande de test</li></ul>
+                </div>
+                <div class="callout callout-tip"><p class="text-sm text-indigo-800"><strong>Astuce.</strong> Un test de s&eacute;curit&eacute; v&eacute;rifie un refus : le bon code d'erreur, et rien de modifi&eacute; en base.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="task-card bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-task="ETAPE12">
+        <div class="flex items-start gap-4">
+            <div class="checkbox" onclick="toggleTask(this,'ETAPE12')" role="checkbox" tabindex="0"></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <span class="text-xs font-bold text-cyan-700 bg-cyan-50 px-2 py-1 rounded">&Eacute;TAPE 12</span>
+                    <h3 class="task-title text-lg font-bold text-gray-900">Bonus : l'&eacute;cran d'autorisation</h3>
+                    <span class="ml-auto text-xs text-gray-500 whitespace-nowrap"><span class="diff-star">&#9733;</span><span class="diff-star empty">&#9733;</span><span class="diff-star empty">&#9733;</span> &nbsp;&#9201; 1 h</span>
+                </div>
+                <p class="text-sm text-gray-700 leading-relaxed mb-4"><strong>Objectif.</strong> Le client donne lui-m&ecirc;me son accord au partenaire.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-indigo-50 rounded-xl p-4">
+                        <p class="blk-t text-indigo-900">&#129300; &Agrave; d&eacute;cider avant de coder</p>
+                        <ol class="text-sm text-gray-800 space-y-2 list-decimal pl-5"><li>Quelles pages, quelles redirections ?</li><li>Comment le client retire-t-il son accord ?</li></ol>
+                    </div>
+                    <div class="bg-emerald-50 rounded-xl p-4">
+                        <p class="blk-t text-emerald-900">&#127919; R&eacute;sultat attendu</p>
+                        <ul class="text-sm text-gray-800 space-y-2"><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une page &laquo; Cette application souhaite lire vos commandes : Refuser / Autoriser &raquo;</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Autoriser produit un jeton limit&eacute; pour ce client</span></li><li class="flex gap-2"><span class="text-emerald-600 font-bold">&#10003;</span><span>Une route permet au client de r&eacute;voquer l'acc&egrave;s : le jeton est ensuite refus&eacute;</span></li></ul>
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-4 mt-4">
+                    <p class="blk-t text-slate-900">&#128248; Comment vous le prouvez</p>
+                    <ul class="text-sm text-gray-700 space-y-1"><li>&#8226; Une courte vid&eacute;o ou trois captures du parcours</li></ul>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-4">Ce que vous rendez, et le bar&egrave;me</h2>
+        <div class="overflow-x-auto"><table class="w-full text-sm border border-gray-200 rounded-xl overflow-hidden">
+            <thead class="bg-slate-800 text-white"><tr><th class="text-left p-3">Partie</th><th class="text-left p-3">Livrable</th><th class="text-left p-3">Ce qui est regard&eacute;</th><th class="text-right p-3">Points</th></tr></thead>
+            <tbody class="divide-y divide-gray-100 bg-white">
+                <tr><td class="p-3">1</td><td class="p-3 font-semibold">REPONSES-BLOC2.md</td><td class="p-3">La bonne faille, ce que l'attaquant en fait, une correction qui tient debout</td><td class="p-3 text-right font-bold">7</td></tr>
+                <tr><td class="p-3" rowspan="2">2</td><td class="p-3 font-semibold">L'API et preuves/bloc2/</td><td class="p-3">Les r&eacute;sultats attendus des &eacute;tapes 1 &agrave; 10, un point par &eacute;tape</td><td class="p-3 text-right font-bold">10</td></tr>
+                <tr><td class="p-3 font-semibold">Les tests et le README</td><td class="p-3">&Eacute;tape 11 : six attaques rejou&eacute;es automatiquement</td><td class="p-3 text-right font-bold">3</td></tr>
+            </tbody>
+            <tfoot class="bg-slate-50"><tr><td class="p-3 font-bold" colspan="3">Total</td><td class="p-3 text-right font-black">20</td></tr></tfoot>
+        </table></div>
+        <div class="callout callout-info mt-6"><p class="text-sm text-blue-800"><strong>Le rendu.</strong> Le m&ecirc;me d&eacute;p&ocirc;t Git que pour le TP 1. On y ajoute : <code>REPONSES-BLOC2.md</code>, la suite de <code>DECISIONS.md</code>, le dossier <code>preuves/bloc2/</code>, et <code>PROMPTS.md</code> si vous avez utilis&eacute; une IA.</p></div>
+    </div>
+</section>
+
+<section>
+    <div class="bg-gradient-to-br from-indigo-900 to-cyan-900 rounded-2xl p-8 text-white text-center">
+        <h2 class="text-2xl font-bold mb-3">&Agrave; retenir</h2>
+        <p class="text-indigo-100 max-w-2xl mx-auto">Dans les neuf cas de la partie 1, tout fonctionnait. Les tests passaient, les utilisateurs &eacute;taient contents. Une API peut marcher parfaitement et &ecirc;tre grande ouverte : la s&eacute;curit&eacute; ne se voit que le jour o&ugrave; quelqu'un essaie.</p>
+    </div>
+</section>
+
+</main>
+
+<footer class="bg-gray-900 text-white py-10 px-8 mt-12">
+    <div class="max-w-5xl mx-auto text-center">
+        <p class="text-gray-400 text-sm">TP &mdash; Attaquer, puis s&eacute;curiser</p>
+        <p class="text-gray-500 text-xs mt-2">Web services &mdash; M2 Expert en D&eacute;veloppement Full Stack &mdash; Islem Ben Zaied &mdash; 2026/2027</p>
+        <div class="flex justify-center gap-3 text-xs mt-4"><a href="presentation.html" class="bg-gray-800 text-gray-300 px-3 py-1 rounded-full hover:bg-gray-700">&larr; Pr&eacute;sentation</a></div>
+    </div>
+</footer>
+
+<script>
+const STORAGE_KEY = 'web-services-tp-bloc2-progress';
+function loadProgress() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { return {}; } }
+function saveProgress(state) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+let mem = loadProgress();
+function toggleTask(checkbox, taskId) {
+    const card = checkbox.closest('.task-card');
+    mem[taskId] = !mem[taskId]; saveProgress(mem);
+    checkbox.classList.toggle('checked', mem[taskId]); card.classList.toggle('done', mem[taskId]);
+    updateProgress();
+}
+function updateProgress() {
+    const total = document.querySelectorAll('.task-card').length;
+    const done = Object.values(mem).filter(Boolean).length;
+    document.getElementById('progress-done').textContent = done;
+    document.getElementById('progress-total').textContent = total;
+    document.getElementById('progress-fill').style.width = `${(done / total) * 100}%`;
+}
+function copyCode(btn, id) {
+    const txt = document.getElementById(id).textContent;
+    const ok = () => { btn.textContent = 'Copi\u00e9'; setTimeout(() => btn.textContent = 'Copier', 1500); };
+    try { navigator.clipboard.writeText(txt).then(ok).catch(() => {}); } catch (e) {}
+}
+window.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.task-card').forEach(card => {
+        if (mem[card.dataset.task]) { card.classList.add('done'); card.querySelector('.checkbox').classList.add('checked'); }
+    });
+    updateProgress();
+    if (window.Prism) Prism.highlightAll();
+});
+let armed = false;
+document.getElementById('reset-btn').addEventListener('click', (e) => {
+    if (!armed) { armed = true; e.target.textContent = 'Confirmer ?'; setTimeout(() => { armed = false; e.target.textContent = 'Reset'; }, 3000); return; }
+    try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
+    mem = {}; document.querySelectorAll('.task-card').forEach(c => { c.classList.remove('done'); c.querySelector('.checkbox').classList.remove('checked'); });
+    updateProgress(); armed = false; e.target.textContent = 'Reset';
+});
+</script>
+</body>
+</html>
