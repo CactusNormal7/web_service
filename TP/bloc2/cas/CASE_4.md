@@ -30,7 +30,12 @@ HTTP/1.1 200 OK
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Aux 12 000 adhérents, alors qu'elle ne devrait voir que les 300 qui utilisent NutriApp.
+
+2. Personne ; oui, ce sont des données de santé qui sortent sans le consentement des adhérents.
+
+3. Il faut révoquer la clé tout de suite, mais comme il n'y en a qu'une, les 300 utilisateurs perdent tous le service d'un coup.
+
+4. Dans NutriApp, l'adhérent clique « Connecter ma salle », il est renvoyé sur le site de la salle, se connecte et accepte « lire mes données santé » ; NutriApp reçoit un jeton limité à cet adhérent, à la lecture, pour une durée donnée (OAuth 2).
+
+Règle 4 : « On délègue un accès limité. »
