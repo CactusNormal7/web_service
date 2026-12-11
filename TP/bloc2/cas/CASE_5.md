@@ -26,7 +26,18 @@ app.get('/v1/admin/export-clients', verifierJeton, async (req, res) => {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Oui : la route ne vérifie que le jeton, et l'adresse se trouve dans le code JavaScript du front, que tout le monde télécharge.
+
+2. Aujourd'hui elle est dans le front (le bouton caché) ; elle doit être dans l'API, devant la route.
+
+3. Le cas 1, c'est un objet qui n'est pas à soi ; ici, c'est une action réservée à un rôle.
+
+4.
+```javascript
+app.get('/v1/admin/export-clients', verifierJeton, exigerRole('admin'), async (req, res) => {
+  res.json(await db.clients.findAll());
+});
+```
+Le vendeur reçoit `403 Forbidden`.
+
+Règle 5 : « Une route sans règle est fermée. »
