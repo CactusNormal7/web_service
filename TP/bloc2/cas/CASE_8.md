@@ -29,7 +29,12 @@ module.exports = {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Oui : le commit `7be0d13` est toujours dans l'historique, `git show` l'affiche à n'importe qui.
+
+2. Le mot de passe de la base est très faible (`admin123`), et lui aussi est écrit dans le code.
+
+3. Changer la clé (et le mot de passe de la base) tout de suite.
+
+4. Dans des variables d'environnement : `process.env.MAIL_API_KEY`, un `.env` ignoré par Git et un `.env.example` sans valeurs.
+
+Règle 8 : « Un secret dans le code n'en est plus un. »
