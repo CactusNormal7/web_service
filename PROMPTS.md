@@ -73,3 +73,33 @@ refactor(tp): range les TP par bloc et sépare les preuves
 - Les messages de commit sont recopiés sous chaque prompt dans ce journal.
 
 **Commit** : ce journal est inclus dans le commit `refactor(tp): …`.
+
+## Prompt 5 — 11/12/2026
+> j'ai rempli les réponses des 9 cas, review les avant que je commit stp
+>
+> vérifie que ça répond bien aux questions et que je cite la bonne règle, et reformule si c'est pas clair
+
+**Changements effectués**
+- Relecture des réponses de `TP/bloc2/cas/CASE_1.md` à `CASE_9.md` : réponses aux 4 questions, code corrigé, règle du bloc 2 citée.
+- Reformulation des réponses pas assez claires, sans changer le fond.
+
+**Commit** : aucun, fait au prompt suivant.
+
+## Prompt 6 — 11/12/2026
+> fait les commits mais sépare les différents fichiers, un commit par cas
+
+**Changements effectués**
+- 9 commits, un par fichier `TP/bloc2/cas/CASE_N.md`, avec le titre du cas comme message (Conventional Commits).
+
+**Commits**
+```
+docs(tp2): Le bulletin de Léa
+docs(tp2): Deux réponses, une nuit agitée
+docs(tp2): Qui es-tu ? Je te crois sur parole
+docs(tp2): Le partenaire nutrition
+docs(tp2): Le bouton invisible
+docs(tp2): Le tarif qui n'existe pas
+docs(tp2): La recherche
+docs(tp2): « C'est bon, je l'ai retirée »
+docs(tp2): Neuf lignes, combien de failles ?
+```
