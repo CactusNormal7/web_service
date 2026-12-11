@@ -23,7 +23,16 @@ app.get('/v1/livres', async (req, res) => {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. `SELECT * FROM livres WHERE titre LIKE '%harry%'`
+
+2. `SELECT * FROM livres WHERE titre LIKE '%%' OR '1'='1%'` : `LIKE '%%'` est vrai pour tout, la base renvoie tous les livres.
+
+3. Oui : avec la même technique (un `UNION SELECT`), on peut lire la table `adherents`, voire l'effacer.
+
+4.
+```javascript
+db.query("SELECT * FROM livres WHERE titre LIKE ?", ['%' + req.query.q + '%']);
+```
+Un ORM protège avec ses méthodes normales, mais pas si on y écrit du SQL brut en collant du texte.
+
+Règle 7 : « Une donnée n'est jamais du code. »
