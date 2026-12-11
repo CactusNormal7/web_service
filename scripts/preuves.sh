@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regénère les preuves des étapes 1 à 7 et du bonus dans preuves/.
+# Regénère les preuves des étapes 1 à 7 et du bonus dans preuves/bloc1/.
 # Démarre le serveur de prod sur une base neuve (dossier temporaire), rejoue chaque étape avec curl.
 # Usage : pnpm build && scripts/preuves.sh
 set -euo pipefail
@@ -9,7 +9,7 @@ PORT=3456
 BASE="http://localhost:$PORT/v1"
 DATA_DIR="$(mktemp -d)"
 DB="$DATA_DIR/db.sqlite"
-OUT=preuves
+OUT=preuves/bloc1
 
 PORT=$PORT DB_PATH="$DB" node .output/server/index.mjs >/dev/null 2>&1 &
 SERVER_PID=$!

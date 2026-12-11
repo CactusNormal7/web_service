@@ -4,11 +4,12 @@ API de livraison de repas (TP « Diagnostiquer, puis construire », partie 2).
 
 | Fichier | Contenu |
 |---|---|
-| `TP/PARTIE_1.md`, `TP/PARTIE_2.md` | Consignes du TP |
-| `TP/CASE_*.md` | Partie 1 — réponses aux 10 études de cas |
+| `TP/` | Consignes, résumés de cours et études de cas, rangés par bloc (voir `TP/README.md`) |
 | `openapi.yaml` | Contrat de l'API (OpenAPI 3.1), écrit avant le code |
 | `DECISIONS.md` | Journal des décisions, étape par étape |
-| `preuves/` | Preuve de chaque étape (1 à 8 + bonus) |
+| `PROMPTS.md` | Journal des prompts envoyés à l'IA, avec les changements effectués |
+| `preuves/bloc1/` | Preuves du TP 1 (étapes 1 à 8 + bonus) |
+| `preuves/bloc2/` | Preuves du TP 2 |
 | `tests/api.test.mjs` | Tests automatisés |
 
 ## Stack
@@ -66,7 +67,7 @@ Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 12
 ## Regénérer les preuves
 
 ```bash
-pnpm build && scripts/preuves.sh       # preuves/etape-1 à 7 + bonus
+pnpm build && scripts/preuves.sh       # preuves/bloc1/etape-1 à 7 + bonus
 scripts/rate-limit-loop.sh             # boucle de 200 requêtes (API lancée sur :3000)
 node scripts/drivers-demo.mjs          # démo des 2 livreurs (API lancée sur :3000)
 ```
