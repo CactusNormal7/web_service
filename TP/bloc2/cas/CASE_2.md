@@ -33,7 +33,21 @@ HTTP/1.1 404
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1. Une attaque par force brute : un script a essayé des milliers de mots de passe sur la connexion, sans jamais être bloqué.
+
+2. Les messages (et les codes) sont différents selon que le compte existe ou non.
+
+3. Il sait quels e-mails ont un compte, et peut concentrer ses essais sur ceux-là.
+
+4. Limiter les essais par compte et par adresse IP, ajouter un second facteur, et lever une alerte quand les échecs s'enchaînent.
+```http
+HTTP/1.1 401 Unauthorized
+{ "title": "Identifiants incorrects", "status": 401 }
+
+# après 5 échecs
+HTTP/1.1 429 Too Many Requests
+Retry-After: 900
+{ "title": "Trop de tentatives", "detail": "Compte verrouillé 15 minutes.", "status": 429 }
+```
+
+Règle 2 : « On ne laisse jamais essayer à l'infini. »
