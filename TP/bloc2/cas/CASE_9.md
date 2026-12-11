@@ -29,7 +29,25 @@ app.post('/api/updateUser', async (req, res) => {
 </details>
 
 ## Réponses
-1. 
-2. 
-3. 
-4. 
+1.
+- Ligne 2, `jwt.decode` : le jeton n'est pas vérifié, n'importe qui peut en fabriquer un. Règle 3.
+- Ligne 6, `req.body.id` : l'identité vient du corps, on modifie le profil de n'importe qui. Règle 1.
+- Lignes 4-5, `fields` : tous les champs sont modifiables, on peut se mettre `role='admin'`. Règle 6.
+- Lignes 4-6 et 9, SQL collé : injection, on lit ou modifie toute la table `users`. Règle 7.
+- Ligne 8, `JWT_SECRET` dans les logs : quiconque lit les journaux peut signer ses propres jetons. Règle 8.
+- Ligne 9, `SELECT *` renvoyé : le hash du mot de passe et les champs privés sortent (bloc 1, règle 5).
+- Défauts du bloc 1 : un verbe dans l'URL avec POST au lieu de PATCH (règle 1), et pas de version `/v1` (règle 7).
+
+2. L'injection SQL : sans même avoir de compte, on lit, modifie ou efface toute la table des utilisateurs.
+
+3.
+```javascript
+app.patch('/v1/users/me', verifierJeton, async (req, res) => {   // verifierJeton utilise jwt.verify
+  const { nom, telephone } = validerProfil(req.body);             // champs et valeurs du contrat, sinon 422
+  await db.query("UPDATE users SET nom = ?, telephone = ? WHERE id = ?", [nom, telephone, req.user.id]);
+  const [user] = await db.query("SELECT id, nom, telephone FROM users WHERE id = ?", [req.user.id]);
+  res.json(user);
+});
+```
+
+4. L'identité vient du jeton vérifié (`verify`, pas `decode`), seuls les champs du contrat sont acceptés, requêtes préparées uniquement, aucun secret dans le code ni dans les logs, ne renvoyer que les champs affichés, et un test : modifier le profil d'un autre doit échouer.
