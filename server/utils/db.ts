@@ -99,6 +99,16 @@ function migrate(db: DatabaseSync) {
   if (!userColumns.includes('role')) {
     db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'livreur', 'admin'))")
   }
+
+  // Bloc 2, étape 4 : livreur chargé de la commande (vide tant que personne ne la livre).
+  if (!columns.includes('driver_id')) {
+    db.exec('ALTER TABLE orders ADD COLUMN driver_id INTEGER REFERENCES users(id)')
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+    CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id);
+  `)
+
   db.exec(`
     INSERT OR IGNORE INTO promo_codes (code, percent_off, active) VALUES
       ('BIENVENUE10', 10, 1),

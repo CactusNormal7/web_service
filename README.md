@@ -52,14 +52,14 @@ Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la 
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| GET | `/v1/orders?limit=&cursor=` | Lister les commandes (20 par défaut, 100 max) |
+| GET | `/v1/orders?limit=&cursor=` | Lister ses commandes (livreur : celles qu'il livre, admin : toutes), 20 par défaut, 100 max |
 | GET | `/v1/orders/{id}` | Voir une commande |
 | POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
 | POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
 | GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
 | POST | `/v1/login` | Se connecter → jeton de 15 minutes |
 | POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
-| GET | `/v1/users/{id}` | Profil public |
+| GET | `/v1/users/{id}` | Son profil (admin : tous) |
 | PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur |
 
 Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Problem Details (RFC 9457). Détails dans `openapi.yaml`.
@@ -77,7 +77,7 @@ export TOKEN=<accessToken>
 curl -X POST http://localhost:3000/v1/restaurants/1/orders \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"userId": 1, "items": [{"dishId": 1, "quantity": 2}], "promoCode": "BIENVENUE10"}'
+  -d '{"items": [{"dishId": 1, "quantity": 2}], "promoCode": "BIENVENUE10"}'
 
 curl -X POST http://localhost:3000/v1/orders/5001/payments \
   -H "Authorization: Bearer $TOKEN" -H 'Idempotency-Key: 3b7e9c1d-0001'
@@ -89,7 +89,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 21 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 26 tests avec `node --test`.
 
 ## Regénérer les preuves
 

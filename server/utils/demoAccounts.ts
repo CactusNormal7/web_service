@@ -24,4 +24,10 @@ export function seedDemoAccounts(db: DatabaseSync) {
     if (exists.get(a.email)) continue
     insert.run(a.name, a.email, hashPasswordSync(password), a.role, new Date().toISOString())
   }
+
+  // Le livreur de démo reçoit 10 commandes du jeu de données, s'il n'en a aucune.
+  const driver = db.prepare("SELECT id FROM users WHERE email = 'livreur@miamzy.test'").get() as { id: number }
+  if (!db.prepare('SELECT 1 FROM orders WHERE driver_id = ? LIMIT 1').get(driver.id)) {
+    db.prepare('UPDATE orders SET driver_id = ? WHERE id <= 5000 AND id % 500 = 0 AND driver_id IS NULL').run(driver.id)
+  }
 }

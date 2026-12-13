@@ -260,3 +260,31 @@ feat(tp2): ajoute la connexion et le jeton signé
 ```
 test(tp2): prouve qu'un jeton falsifié est refusé
 ```
+
+## Prompt 24 — 13/12/2026
+> oui/oui
+
+(Accord pour pousser l'étape 3 et coder l'étape 4 avec les choix proposés.)
+
+**Changements effectués**
+- Push de l'étape 3 sur `origin/main`.
+- Étape 4 :
+  - `server/utils/access.ts` : identité lue dans le jeton, et commandes visibles selon le rôle.
+  - Routes des commandes, des paiements et des profils : limitées à ce que l'utilisateur peut voir, 404 sinon. Payer : seulement sa propre commande.
+  - Création de commande : le client est celui du jeton, le `userId` envoyé est ignoré.
+  - `server/utils/db.ts` et `demoAccounts.ts` : colonne `driver_id`, 10 commandes attribuées au livreur de démo.
+  - `openapi.yaml` (1.5.0), `DECISIONS.md`, `README.md` et `scripts/preuves.sh` mis à jour.
+  - `tests/api.test.mjs` : 5 tests ajoutés, lectures globales du TP 1 faites avec le compte admin, 26 sur 26 passent.
+  - `preuves/bloc2/case_4/preuve.md` : mêmes requêtes avec les deux comptes clients, côte à côte.
+
+**Commit**
+```
+feat(tp2): limite chaque client à ses commandes
+```
+
+## Prompt 25 — 13/12/2026
+> cest bon, tu peux commit
+
+**Changements effectués** : commit de l'étape 4, avec les captures `client1.png` et `client2.png` ajoutées à `preuves/bloc2/case_4/preuve.md`.
+
+**Commit** : celui du prompt 24.

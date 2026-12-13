@@ -112,3 +112,12 @@ Une ligne = une décision + son « parce que ».
 - **Le jeton est vérifié, pas seulement lu**, avec `jwtVerify` dans `server/utils/jwt.ts`, parce que le rôle n'est utilisé qu'une fois la signature et l'expiration contrôlées.
 - **Seul l'algorithme HS256 est accepté**, parce que c'est le serveur qui choisit l'algorithme, pas le jeton : un jeton sans signature (`alg: none`) est refusé.
 - **Même message 401 pour un jeton falsifié ou expiré**, parce qu'un attaquant n'a pas à savoir quelle vérification l'a bloqué.
+
+## Étape 4 — Chacun ses commandes
+- **L'identité vient toujours du jeton vérifié**, jamais de l'URL ni du corps, parce que le client peut écrire ce qu'il veut dedans. Le `userId` envoyé à la création d'une commande est ignoré (et non refusé), pour ne pas casser les anciennes applis.
+- **Le propriétaire est dans la requête SQL** (`WHERE id = ? AND user_id = ?`), parce qu'une commande qu'on ne lit pas ne peut pas fuiter.
+- **Une seule fonction décide des commandes visibles (`server/utils/access.ts`)**, parce qu'une règle recopiée dans chaque route finit par être oubliée. Client : les siennes. Livreur : celles qu'il livre. Admin : toutes. Rôle inconnu : aucune.
+- **404 pour la commande ou le profil d'un autre, avec le même message que s'ils n'existaient pas**, parce qu'un 403 confirmerait que l'objet existe.
+- **Payer : seulement sa propre commande.** Un autre client reçoit 404. L'admin reçoit 403, parce qu'il voit déjà la commande : il n'y a rien à cacher.
+- **Le propriétaire est vérifié avant l'`Idempotency-Key`**, parce que sinon rejouer la clé d'un autre renverrait son paiement.
+- **Colonne `driver_id` ajoutée aux commandes**, parce qu'il faut savoir qui livre quoi. Pour l'instant, c'est le seed qui attribue 10 commandes au livreur de démo.

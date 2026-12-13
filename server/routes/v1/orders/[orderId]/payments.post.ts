@@ -9,6 +9,7 @@ interface PaymentRow {
  * Même clé = même réponse, aucun second débit.
  */
 export default defineEventHandler((event) => {
+  const user = currentUser(event)
   const orderId = idParam(event, 'orderId')
 
   const key = getHeader(event, 'idempotency-key')?.trim()
@@ -19,20 +20,22 @@ export default defineEventHandler((event) => {
 
   const db = useDb()
 
+  // Avant tout le reste, y compris le rejeu : la commande doit être celle de l'utilisateur.
+  const order = findVisibleOrder(db, user, orderId)
+  if (order.user_id !== user.id) throw forbidden('Seul le client qui a passé la commande peut la payer.')
+
   // 1. Clé déjà vue : on renvoie la réponse enregistrée, sans rien refaire.
   const previous = db.prepare('SELECT order_id, response_status, response_body FROM payments WHERE idempotency_key = ?').get(key) as PaymentRow | undefined
   if (previous) {
     if (previous.order_id !== orderId) {
-      throw unprocessable(`Cette Idempotency-Key a déjà servi pour la commande ${previous.order_id}, utilisez une nouvelle clé.`)
+      throw unprocessable('Cette Idempotency-Key a déjà servi pour une autre commande, utilisez une nouvelle clé.')
     }
     setResponseStatus(event, previous.response_status)
     setResponseHeader(event, 'Idempotent-Replayed', 'true')
     return JSON.parse(previous.response_body)
   }
 
-  // 2. Nouvelle clé : vérifier la commande puis payer, dans une seule transaction.
-  const order = db.prepare('SELECT id, status, total_cents FROM orders WHERE id = ?').get(orderId) as { id: number; status: string; total_cents: number } | undefined
-  if (!order) throw notFound(`La commande ${orderId} n'existe pas.`)
+  // 2. Nouvelle clé : payer, dans une seule transaction.
   if (order.status === 'paid') throw conflict(`La commande ${orderId} est déjà payée.`)
 
   const createdAt = new Date().toISOString()

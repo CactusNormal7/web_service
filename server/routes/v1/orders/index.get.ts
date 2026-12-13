@@ -10,7 +10,7 @@ const decodeCursor = (cursor: string) => {
   return id
 }
 
-/** GET /v1/orders — liste paginée par curseur, jamais plus de MAX_LIMIT éléments. */
+/** GET /v1/orders — commandes visibles par l'utilisateur, paginées par curseur, jamais plus de MAX_LIMIT éléments. */
 export default defineEventHandler((event) => {
   const query = getQuery(event)
 
@@ -24,9 +24,10 @@ export default defineEventHandler((event) => {
 
   // La base ne lit que la page demandée (+1 ligne pour savoir s'il y a une suite).
   const db = useDb()
+  const { where, params } = visibleOrders(currentUser(event))
   const rows = (before === null
-    ? db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders ORDER BY id DESC LIMIT ?`).all(limit + 1)
-    : db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE id < ? ORDER BY id DESC LIMIT ?`).all(before, limit + 1)
+    ? db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE ${where} ORDER BY id DESC LIMIT ?`).all(...params, limit + 1)
+    : db.prepare(`SELECT ${ORDER_COLUMNS} FROM orders WHERE ${where} AND id < ? ORDER BY id DESC LIMIT ?`).all(...params, before, limit + 1)
   ) as unknown as OrderRow[]
 
   const hasMore = rows.length > limit

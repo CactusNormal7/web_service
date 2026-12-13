@@ -16,6 +16,9 @@ const RATE_LIMIT_MAX = 30
 const DEMO_PASSWORD = `demo-${randomUUID()}`
 const JWT_SECRET = randomUUID() + randomUUID()
 let clientToken
+let client2Token
+let driverToken
+let adminToken
 let server
 let dataDir
 
@@ -29,7 +32,10 @@ before(async () => {
     try {
       await fetch(`${BASE}/users/1`, { headers: { 'X-Api-Key': 'warmup' } })
       clientToken = (await login('client1@miamzy.test')).body.accessToken
-      assert.ok(clientToken, 'connexion du compte de test impossible')
+      client2Token = (await login('client2@miamzy.test')).body.accessToken
+      driverToken = (await login('livreur@miamzy.test')).body.accessToken
+      adminToken = (await login('admin@miamzy.test')).body.accessToken
+      assert.ok(clientToken && client2Token && driverToken && adminToken, 'connexion des comptes de test impossible')
       return
     } catch (error) {
       if (error instanceof assert.AssertionError) throw error
@@ -128,7 +134,7 @@ test('un paiement sans Idempotency-Key est refusé avec un message clair', async
 })
 
 test('la liste est plafonnée : demander 100 000 commandes en renvoie au plus 100', async () => {
-  const api = client()
+  const api = client(adminToken)
   const res = await api('/orders?limit=100000')
   assert.equal(res.status, 200)
   assert.equal(res.body.data.length, 100)
@@ -140,7 +146,7 @@ test('la liste est plafonnée : demander 100 000 commandes en renvoie au plus 10
 })
 
 test('la page suivante continue sans doublon grâce au curseur', async () => {
-  const api = client()
+  const api = client(adminToken)
   const first = await api('/orders?limit=5')
   const second = await api(`/orders?limit=5&cursor=${first.body.page.nextCursor}`)
   const ids = [...first.body.data, ...second.body.data].map(o => o.id)
@@ -149,7 +155,7 @@ test('la page suivante continue sans doublon grâce au curseur', async () => {
 })
 
 test('le profil ne contient ni e-mail, ni téléphone, ni mot de passe', async () => {
-  const api = client()
+  const api = client(adminToken)
   const res = await api('/users/1')
   assert.equal(res.status, 200)
   assert.deepEqual(Object.keys(res.body).sort(), ['displayName', 'id', 'memberSince'])
@@ -158,7 +164,7 @@ test('le profil ne contient ni e-mail, ni téléphone, ni mot de passe', async (
 })
 
 test('une commande inexistante donne un 404 au format Problem Details', async () => {
-  const api = client()
+  const api = client(adminToken)
   assertProblem(await api('/orders/999999'), 404)
   assertProblem(await api('/users/999999'), 404)
   assertProblem(await api('/route-inconnue'), 404)
@@ -173,7 +179,7 @@ test('erreurs : panier vide → 422, JSON illisible → 400, jamais de 500', asy
 })
 
 test('rate limit : au-delà de la limite → 429 + Retry-After, un autre client n\'est pas bloqué', async () => {
-  const api = client()
+  const api = client(adminToken)
   const statuses = []
   for (let i = 0; i < RATE_LIMIT_MAX + 10; i++) statuses.push((await api('/orders/1')).status)
   assert.equal(statuses.filter(s => s === 200).length, RATE_LIMIT_MAX)
@@ -183,7 +189,7 @@ test('rate limit : au-delà de la limite → 429 + Retry-After, un autre client 
   assertProblem(blocked, 429)
   assert.ok(Number(blocked.headers.get('retry-after')) > 0)
 
-  assert.equal((await client()('/orders/1')).status, 200)
+  assert.equal((await client(adminToken)('/orders/1')).status, 200)
 })
 
 test('code promo : remise appliquée une seule fois ; sans code, rien ne change', async () => {
@@ -329,7 +335,7 @@ test('une adresse écrite autrement ne contourne pas le contrôle du jeton', asy
 })
 
 test('jeton expiré ou illisible → 401, jeton encore valable → 200', async () => {
-  assert.equal((await client(await forge(now() + 60))('/orders/1')).status, 200)
+  assert.equal((await client(await forge(now() + 60))('/orders')).status, 200)
   const expired = await client(await forge(now() - 1))('/orders/1')
   assertProblem(expired, 401)
   assert.equal(expired.headers.get('www-authenticate'), 'Bearer')
@@ -356,4 +362,66 @@ test('jeton falsifié (rôle modifié, sans signature, autre clé) → 401, le v
     assertProblem(res, 401)
   }
   assert.equal((await client()('/orders')).status, 200)
+})
+
+// --- Bloc 2, étape 4 : chacun ses commandes ---
+
+const idOf = token => Number(decodeJwt(token).sub)
+const payWith = (api, orderId, key = randomUUID()) => api(`/orders/${orderId}/payments`, { method: 'POST', headers: { 'Idempotency-Key': key } })
+
+test('la commande appartient au client du jeton, même avec le userId d\'un autre dans le corps', async () => {
+  const order = (await createOrder(client(), { userId: idOf(client2Token) })).body
+  assert.equal(order.userId, idOf(clientToken))
+})
+
+test('la liste ne contient que les commandes du client connecté, même en changeant de page', async () => {
+  const [api1, api2] = [client(), client(client2Token)]
+  for (const api of [api1, api2]) for (let i = 0; i < 3; i++) await createOrder(api)
+  for (const [api, token] of [[api1, clientToken], [api2, client2Token]]) {
+    const first = await api('/orders?limit=2')
+    const second = await api(`/orders?limit=2&cursor=${first.body.page.nextCursor}`)
+    const orders = [...first.body.data, ...second.body.data]
+    assert.ok(orders.length >= 3)
+    assert.ok(orders.every(o => o.userId === idOf(token)))
+  }
+})
+
+test('commande, paiements et profil d\'un autre → 404, comme s\'ils n\'existaient pas', async () => {
+  const order = (await createOrder(client())).body
+  const intruder = client(client2Token)
+  assertProblem(await intruder(`/orders/${order.id}`), 404)
+  assertProblem(await intruder(`/orders/${order.id}/payments`), 404)
+  assertProblem(await intruder(`/users/${idOf(clientToken)}`), 404)
+  assert.equal((await intruder(`/users/${idOf(client2Token)}`)).status, 200)
+
+  const missing = await intruder('/orders/999999')
+  const hidden = await intruder(`/orders/${order.id}`)
+  assert.equal(hidden.body.detail.replace(order.id, 'N'), missing.body.detail.replace('999999', 'N'))
+})
+
+test('payer la commande d\'un autre est refusé et rien n\'est débité, même en rejouant sa clé', async () => {
+  const owner = client()
+  const order = (await createOrder(owner)).body
+  assertProblem(await payWith(client(client2Token), order.id), 404)
+  assertProblem(await payWith(client(adminToken), order.id), 403)
+  assert.equal(query('SELECT COUNT(*) AS n FROM payments WHERE order_id = ?', order.id)[0].n, 0)
+  assert.equal(query('SELECT status FROM orders WHERE id = ?', order.id)[0].status, 'pending')
+
+  const key = randomUUID()
+  assert.equal((await payWith(owner, order.id, key)).status, 201)
+  assertProblem(await payWith(client(client2Token), order.id, key), 404)
+})
+
+test('le livreur ne voit que les commandes qu\'il livre, l\'admin les voit toutes', async () => {
+  const driver = client(driverToken)
+  const list = await driver('/orders?limit=100')
+  const assigned = query('SELECT id FROM orders WHERE driver_id = ? ORDER BY id DESC', idOf(driverToken)).map(o => o.id)
+  assert.equal(assigned.length, 10)
+  assert.deepEqual(list.body.data.map(o => o.id), assigned)
+  assertProblem(await driver('/orders/1'), 404)
+  assertProblem(await driver('/users/1'), 404)
+
+  const admin = client(adminToken)
+  assert.equal((await admin('/orders/1')).status, 200)
+  assert.equal((await admin('/users/1')).status, 200)
 })

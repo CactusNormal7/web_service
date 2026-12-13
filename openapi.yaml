@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.4.0
+  version: 1.5.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,8 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.5.0** — chacun ses commandes (bloc 2, étape 4) : commandes et profils limités à ce que l'utilisateur peut voir, `404` sinon.
+      `userId` n'est plus nécessaire à la création d'une commande : il est ignoré, le client est celui du jeton.
     - **1.4.0** — connexion (bloc 2, étape 2) : nouvelle route `POST /login`. Toutes les autres routes, sauf l'inscription,
       demandent maintenant un jeton. Rupture assumée pour les clients sans jeton : l'API ouvre au public.
     - **1.3.0** — inscription (bloc 2, étape 1) : nouvelle route `POST /users`. Ajout uniquement.
@@ -33,6 +35,7 @@ paths:
     get:
       summary: Lister les commandes (paginé)
       operationId: listOrders
+      description: Le client voit les siennes, le livreur celles qu'il livre, l'admin toutes.
       parameters:
         - name: limit
           in: query
@@ -56,6 +59,7 @@ paths:
     get:
       summary: Voir une commande
       operationId: getOrder
+      description: La commande d'un autre répond `404`, comme une commande inexistante.
       parameters:
         - $ref: '#/components/parameters/OrderId'
       responses:
@@ -104,6 +108,7 @@ paths:
       summary: Payer une commande (idempotent avec Idempotency-Key)
       operationId: payOrder
       description: |
+        Seul le client qui a passé la commande peut la payer : `404` si elle n'est pas visible, `403` pour l'admin et le livreur.
         Le montant est calculé par le serveur (total de la commande), le client ne l'envoie pas.
         L'en-tête `Idempotency-Key` est **obligatoire** : rejouer la même clé renvoie exactement la même
         réponse sans créer de second paiement (en-tête `Idempotent-Replayed: true`).
@@ -121,6 +126,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Payment' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -197,9 +203,9 @@ paths:
 
   /users/{userId}:
     get:
-      summary: Voir le profil public d'un utilisateur
+      summary: Voir son profil (tous pour l'admin)
       operationId: getUserProfile
-      description: Ne renvoie jamais l'e-mail, le téléphone, l'adresse ni le mot de passe (liste blanche).
+      description: Le profil d'un autre répond `404`. Ne renvoie jamais l'e-mail, le téléphone, l'adresse ni le mot de passe (liste blanche).
       parameters:
         - name: userId
           in: path
@@ -325,9 +331,9 @@ components:
 
     NewOrder:
       type: object
-      required: [userId, items]
+      required: [items]
       properties:
-        userId: { type: integer, minimum: 1 }
+        userId: { type: integer, deprecated: true, description: Ignoré depuis la 1.5.0. Le client est celui du jeton. }
         items:
           type: array
           minItems: 1
@@ -420,6 +426,11 @@ components:
         instance: { type: string, example: /v1/orders/999999 }
 
   responses:
+    Forbidden:
+      description: Utilisateur reconnu, mais action interdite.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     Unauthorized:
       description: Jeton absent, invalide ou expiré, ou identifiants incorrects.
       content:

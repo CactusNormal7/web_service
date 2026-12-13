@@ -1,7 +1,6 @@
 import { ORDER_COLUMNS, toOrderDtos, type OrderRow } from '../../../../utils/orders'
 
 interface NewOrder {
-  userId: number
   items: { dishId: number; quantity: number }[]
   promoCode?: string
 }
@@ -9,12 +8,11 @@ interface NewOrder {
 const isPositiveInt = (v: unknown, max = Number.MAX_SAFE_INTEGER): v is number =>
   Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max
 
-/** Vérifie la forme du corps : chaque refus dit précisément ce qui ne va pas. */
+/** Vérifie la forme du corps : chaque refus dit précisément ce qui ne va pas. Un « userId » envoyé est ignoré. */
 function validate(body: unknown): NewOrder {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw unprocessable('Le corps doit être un objet JSON.')
-  const { userId, items, promoCode } = body as Record<string, unknown>
+  const { items, promoCode } = body as Record<string, unknown>
 
-  if (!isPositiveInt(userId)) throw unprocessable('« userId » est obligatoire et doit être un entier positif.')
   if (!Array.isArray(items)) throw unprocessable('« items » est obligatoire et doit être une liste.')
   if (items.length === 0) throw unprocessable('Le panier est vide : ajoutez au moins un plat dans « items ».')
   if (items.length > 50) throw unprocessable('Le panier contient trop de lignes (50 maximum).')
@@ -27,11 +25,12 @@ function validate(body: unknown): NewOrder {
   if (promoCode !== undefined && promoCode !== null && (typeof promoCode !== 'string' || promoCode.trim() === '')) {
     throw unprocessable('« promoCode » doit être une chaîne non vide (ou absent).')
   }
-  return { userId, items, promoCode: typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : undefined }
+  return { items, promoCode: typeof promoCode === 'string' ? promoCode.trim().toUpperCase() : undefined }
 }
 
-/** POST /v1/restaurants/{restaurantId}/orders — 201 + Location. */
+/** POST /v1/restaurants/{restaurantId}/orders — 201 + Location. La commande appartient à l'utilisateur du jeton. */
 export default defineEventHandler(async (event) => {
+  const user = currentUser(event)
   const restaurantId = idParam(event, 'restaurantId')
   const input = validate(await readJson(event))
   const db = useDb()
@@ -39,8 +38,8 @@ export default defineEventHandler(async (event) => {
   if (!db.prepare('SELECT 1 FROM restaurants WHERE id = ?').get(restaurantId)) {
     throw notFound(`Le restaurant ${restaurantId} n'existe pas.`)
   }
-  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(input.userId)) {
-    throw unprocessable(`L'utilisateur ${input.userId} n'existe pas.`)
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(user.id)) {
+    throw unauthorized('Ce compte n\'existe plus, reconnectez-vous.')
   }
 
   // Le prix vient de la base, jamais du client.
@@ -69,7 +68,7 @@ export default defineEventHandler(async (event) => {
     const info = db
       .prepare(`INSERT INTO orders (user_id, restaurant_id, status, total_cents, subtotal_cents, discount_cents, promo_code, created_at)
                 VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)`)
-      .run(input.userId, restaurantId, total, subtotal, discount, input.promoCode ?? null, new Date().toISOString())
+      .run(user.id, restaurantId, total, subtotal, discount, input.promoCode ?? null, new Date().toISOString())
     orderId = Number(info.lastInsertRowid)
     const insertItem = db.prepare('INSERT INTO order_items (order_id, dish_id, name, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?)')
     for (const l of lines) insertItem.run(orderId, l.dish.id, l.dish.name, l.dish.price_cents, l.quantity)

@@ -17,21 +17,28 @@ SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null; rm -rf "$DATA_DIR"' EXIT
 until curl -s -o /dev/null "$BASE/users/1"; do sleep 0.2; done
 
-# Depuis le bloc 2, toutes les routes demandent un jeton.
-LOGIN="$(printf '{"email":"client1@miamzy.test","password":"%s"}' "$DEMO_PASSWORD")"
-export TOKEN="$(curl -s -X POST "$BASE/login" -H 'Content-Type: application/json' -d "$LOGIN" \
-  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).accessToken))')"
+# Depuis le bloc 2, toutes les routes demandent un jeton : l'admin lit, le client commande et paie.
+token() {
+  local credentials
+  credentials="$(printf '{"email":"%s","password":"%s"}' "$1" "$DEMO_PASSWORD")"
+  curl -s -X POST "$BASE/login" -H 'Content-Type: application/json' -d "$credentials" \
+    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).accessToken))'
+}
+export TOKEN="$(token admin@miamzy.test)"
 AUTH=(-H "Authorization: Bearer $TOKEN")
+AUTH_CLIENT=(-H "Authorization: Bearer $(token client1@miamzy.test)")
 
 # Affiche la commande puis la réponse brute (statut, en-têtes utiles, corps JSON indenté).
 call() {
   local title="$1"; shift
+  local name=TOKEN_ADMIN auth=("${AUTH[@]}")
+  if [[ "$*" == *"-X POST"* ]]; then name=TOKEN_CLIENT; auth=("${AUTH_CLIENT[@]}"); fi
   echo "### $title"
   echo
   echo '```console'
-  { printf '$ curl'; for a in "$@"; do if [[ "$a" =~ [[:space:]\{\[] ]]; then printf " '%s'" "$a"; else printf ' %s' "$a"; fi; done; printf " -H \"Authorization: Bearer \$TOKEN\""; echo; } | sed "s#http://localhost:$PORT#http://localhost:3000#g"
+  { printf '$ curl'; for a in "$@"; do if [[ "$a" =~ [[:space:]\{\[] ]]; then printf " '%s'" "$a"; else printf ' %s' "$a"; fi; done; printf " -H \"Authorization: Bearer \$$name\""; echo; } | sed "s#http://localhost:$PORT#http://localhost:3000#g"
   local headers="$DATA_DIR/h" body="$DATA_DIR/b"
-  curl -s -D "$headers" -o "$body" "${AUTH[@]}" "$@"
+  curl -s -D "$headers" -o "$body" "${auth[@]}" "$@"
   sed -n '1p' "$headers" | tr -d '\r'
   grep -iE '^(content-type|location|retry-after|idempotent-replayed|ratelimit-remaining):' "$headers" | tr -d '\r' || true
   echo
@@ -106,8 +113,8 @@ J='Content-Type: application/json'
 } > "$OUT/etape-3.md"
 
 # ---------------------------------------------------------------- Étape 4
-curl -s "${AUTH[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":9,"quantity":1}]}' >/dev/null   # commande 5002
-curl -s "${AUTH[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":10,"quantity":2}]}' >/dev/null  # commande 5003
+curl -s "${AUTH_CLIENT[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":9,"quantity":1}]}' >/dev/null   # commande 5002
+curl -s "${AUTH_CLIENT[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":10,"quantity":2}]}' >/dev/null  # commande 5003
 {
   echo "# Étape 4 — Un paiement qu'on peut rejouer"
   echo
