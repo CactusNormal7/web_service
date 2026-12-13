@@ -161,3 +161,10 @@ Une ligne = une décision + son « parce que ».
 - **Un champ non prévu est ignoré, une valeur interdite est refusée (422)**, parce qu'ignorer un champ en trop ne casse pas les anciennes applis, alors qu'une mauvaise valeur est une erreur à corriger.
 - **Un profil ne peut être modifié que par son propriétaire, même l'admin reçoit 404**, parce que l'admin « voit tout » mais ne change pas les données des autres.
 - **L'e-mail et le mot de passe ne se modifient pas ici**, parce qu'ils servent à se connecter : il faudrait redemander le mot de passe actuel.
+
+## Étape 8 — Une recherche sans injection
+- **Requêtes préparées partout, sans ORM** : la structure du SQL est écrite dans le code, les valeurs reçues sont envoyées à part avec des `?`, parce qu'un texte reçu ne peut alors jamais devenir du SQL.
+- **`%` et `_` neutralisés dans la recherche**, parce que dans un `LIKE` ils veulent dire « n'importe quoi » : `?q=%` renverrait toute la table, même avec une requête préparée.
+- **Le SQL du projet a été relu : seuls trois morceaux sont insérés dans une requête** (`ORDER_COLUMNS`, les conditions écrites dans `access.ts`, une liste de `?`), et aucun ne vient du client. Un test échoue si un autre apparaît.
+- **`q` limité à 50 caractères**, parce qu'un nom de restaurant est court et qu'une recherche énorme coûte cher.
+- **Limite connue** : la recherche ignore les majuscules mais pas les accents (`creperie` ne trouve pas « Crêperie »).

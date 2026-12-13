@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -623,6 +623,46 @@ test('commande avec son propre prix → prix, total et statut envoyés ignorés'
   assert.equal(cheat.body.totalCents, normal.totalCents)
   assert.equal(cheat.body.discountCents, 0)
   assert.equal(cheat.body.status, 'pending')
+})
+
+// --- Bloc 2, étape 8 : une recherche sans injection ---
+
+const search = async q => client()(`/restaurants?q=${encodeURIComponent(q)}`)
+
+test('recherche : « piz » trouve toutes les pizzerias et rien d\'autre', async () => {
+  const res = await search('piz')
+  assert.equal(res.status, 200)
+  assert.ok(res.body.data.length > 0)
+  assert.ok(res.body.data.every(r => r.name.startsWith('Pizzeria')))
+  assert.equal(res.body.data.length, query("SELECT COUNT(*) AS n FROM restaurants WHERE name LIKE 'Pizzeria%'")[0].n)
+  assert.equal((await client()('/restaurants?limit=100')).body.data.length, 25)
+})
+
+test('recherche : une injection SQL ou un joker renvoie 0 résultat et ne touche pas à la base', async () => {
+  const attacks = ["' OR '1'='1", "%' OR '1'='1", "' UNION SELECT id, email, password_hash FROM users --", "'; DROP TABLE users; --", '%', '_', '\\']
+  for (const q of attacks) {
+    const res = await search(q)
+    assert.ok([200, 422].includes(res.status), `${q} → ${res.status}`)
+    if (res.status === 200) assert.deepEqual(res.body.data, [], q)
+  }
+  assert.equal((await search("' OR '1'='1")).status, 200)
+  assert.ok(query('SELECT COUNT(*) AS n FROM users')[0].n >= 200)
+})
+
+test('aucune requête SQL du projet n\'insère autre chose que des morceaux écrits dans le code', () => {
+  const allowed = ['ORDER_COLUMNS', 'where', 'placeholders']
+  const files = readdirSync('server', { recursive: true }).filter(f => f.endsWith('.ts'))
+  let checked = 0
+  for (const file of files) {
+    const code = readFileSync(join('server', file), 'utf8')
+    assert.doesNotMatch(code, /\b(prepare|db\.exec)\(\s*[^'"`\s]/, `${file} : requête qui n'est pas écrite sur place`)
+    for (const [, sql] of code.matchAll(/\b(?:prepare|db\.exec)\(\s*`([^`]*)`/g)) {
+      checked++
+      for (const [, inserted] of sql.matchAll(/\$\{([^}]*)\}/g)) assert.ok(allowed.includes(inserted), `${file} insère ${inserted} dans du SQL`)
+    }
+    assert.doesNotMatch(code, /\b(prepare|db\.exec)\(\s*(['"`])(?:(?!\2)[^\\]|\\.)*\2\s*\+/, `${file} : SQL collé avec +`)
+  }
+  assert.ok(checked > 5)
 })
 
 // À garder en dernier : il bloque les connexions depuis cette adresse IP.

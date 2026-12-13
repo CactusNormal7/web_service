@@ -55,6 +55,7 @@ Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` :
 |---|---|---|
 | GET | `/v1/orders?limit=&cursor=` | Lister ses commandes (livreur : celles qu'il livre, admin : toutes), 20 par défaut, 100 max |
 | GET | `/v1/orders/{id}` | Voir une commande |
+| GET | `/v1/restaurants?q=` | Chercher un restaurant par son nom |
 | POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
 | POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
 | GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
@@ -95,7 +96,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 40 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 43 tests avec `node --test`.
 
 ## Regénérer les preuves
 

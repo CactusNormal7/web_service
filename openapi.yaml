@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,7 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.8.0** — recherche (bloc 2, étape 8) : nouvelle route `GET /restaurants`. Ajout uniquement.
     - **1.7.0** — champs vérifiés (bloc 2, étape 7) : nouvelle route `PATCH /users/{userId}`. `phone` doit maintenant être un numéro.
     - **1.6.1** — connexion protégée (bloc 2, étape 6) : `429` après 5 échecs sur un compte ou 20 depuis une adresse IP.
     - **1.6.0** — routes réservées (bloc 2, étape 5) : routes `/admin/…`, `PATCH /orders/{orderId}`, statut `delivered`.
@@ -184,6 +185,51 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /restaurants:
+    get:
+      summary: Chercher un restaurant par son nom (paginé)
+      operationId: searchRestaurants
+      description: Sans `q`, liste tous les restaurants. La recherche ignore les majuscules, pas les accents.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 50 }
+          example: piz
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, default: 20, maximum: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Une page de restaurants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, city]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string, example: Pizzeria n°2 }
+                        city: { type: string }
+                  page:
+                    type: object
+                    required: [limit, nextCursor]
+                    properties:
+                      limit: { type: integer }
+                      nextCursor: { type: [string, 'null'] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
