@@ -409,3 +409,30 @@ feat(tp2): ajoute l'écran d'autorisation du partenaire
 **Changements effectués** : un commit par étape (8 à 12), puis push sur `origin/main`.
 
 **Commits** : ceux du prompt 33.
+
+## Prompt 35 — 13/12/2026
+> est ce que la structure du rendu est correcte vis a vis de la demande du tp ?
+
+**Changements effectués** : aucun (comparaison du dépôt avec les consignes du sujet).
+
+**Commit** : aucun.
+
+## Prompt 36 — 13/12/2026
+> non le prompt doit rester, ce n'est que de la reformulation
+
+**Changements effectués** : aucun, le prompt 5 reste tel quel.
+
+**Commit** : aucun.
+
+## Prompt 37 — 13/12/2026
+> commit / push le tout
+
+**Changements effectués**
+- `DECISIONS.md` (bloc 2) : nom du groupe dans le titre, et une ligne « Écarté » à chaque étape.
+- `preuves/bloc2/case_2/preuve.md` : page qui présente les trois captures.
+
+**Commits**
+```
+docs(tp2): ajoute les choix écartés et la page de preuve de l'étape 2
+docs: met à jour le journal des prompts
+```
