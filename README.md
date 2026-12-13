@@ -48,7 +48,7 @@ Variables d'environnement : `JWT_SECRET` (obligatoire), puis facultatives : `JWT
 
 ## Routes
 
-Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la connexion et l'inscription.
+Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la connexion, l'inscription et l'échange du code partenaire.
 Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` : une route absente de cette liste est fermée.
 
 | Méthode | Route | Rôle |
@@ -70,6 +70,10 @@ Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` :
 | GET | `/v1/restaurants/{id}/orders` | Admin ou partenaire : les commandes d'un restaurant |
 | GET / POST | `/v1/admin/partner-tokens` | Admin : voir et donner les accès partenaires (`{"partner", "restaurantId"}`) |
 | DELETE | `/v1/admin/partner-tokens/{id}` | Admin : retirer un accès |
+| GET / POST | `/v1/authorizations` | Bonus : voir ses accords, donner son accord à un partenaire |
+| DELETE | `/v1/authorizations/{id}` | Bonus : retirer son accord |
+| GET | `/v1/partner-apps/{id}` | Bonus : nom d'une application partenaire |
+| POST | `/v1/partner-token` | Bonus : échanger le code contre un jeton limité |
 | PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur (`id` de son compte) |
 
 Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Problem Details (RFC 9457). Détails dans `openapi.yaml`.
@@ -93,13 +97,17 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
   -H "Authorization: Bearer $TOKEN" -H 'Idempotency-Key: 3b7e9c1d-0001'
 ```
 
+### Démo de l'écran d'autorisation (bonus)
+
+API lancée, ouvrir `http://localhost:3000/partenaire` : StatMiam est une fausse application partenaire. Se connecter avec `client1@miamzy.test`, puis refuser ou autoriser.
+
 ## Lancer les tests
 
 ```bash
 pnpm test
 ```
 
-Cette seule commande build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 49 tests, ceux du TP 1 compris. Rien à préparer : les comptes de test, la clé de signature et les jetons sont créés au lancement, sans toucher à `.env` ni à `.data/`.
+Cette seule commande build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 53 tests, ceux du TP 1 compris. Rien à préparer : les comptes de test, la clé de signature et les jetons sont créés au lancement, sans toucher à `.env` ni à `.data/`.
 
 ### Les attaques rejouées
 
@@ -110,7 +118,7 @@ Chaque test vérifie le code de refus et, quand l'attaque veut écrire, que rien
 | 1 — Connecté ne veut pas dire autorisé | Lire ou payer la commande d'un autre client | 404 |
 | 2 — Ne jamais laisser essayer à l'infini | Essayer des mots de passe en boucle, en parallèle, sur plusieurs comptes | 429 |
 | 3 — Un jeton se vérifie à chaque requête | Jeton absent, expiré, sans signature, ou avec le rôle modifié | 401 |
-| 4 — On délègue un accès limité | Écrire avec un jeton partenaire, lire un autre restaurant, utiliser un accès retiré | 403, 404, 401 |
+| 4 — On délègue un accès limité | Écrire avec un jeton partenaire, lire un autre restaurant, utiliser un accès retiré, rejouer un code d'autorisation | 403, 404, 401, 400 |
 | 5 — L'API décide | Appeler une route admin en client, écrire l'adresse autrement | 403, 401 |
 | 6 — L'API vérifie | Envoyer `role: admin`, son propre prix, une quantité négative | ignoré, 422 |
 | 7 — Une donnée n'est jamais du code | `' OR '1'='1`, `UNION`, `DROP TABLE` dans la recherche | 0 résultat |

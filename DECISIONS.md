@@ -192,3 +192,14 @@ Une ligne = une décision + son « parce que ».
 - **Un test vérifie le refus ET que rien n'a changé en base**, parce qu'une API peut répondre 403 après avoir quand même enregistré.
 - **Les tests attaquent l'API de production par HTTP**, parce qu'un attaquant passe par là : tester les fonctions une par une ne verrait pas une route oubliée.
 - **Base, clé de signature et mot de passe neufs à chaque lancement**, parce que les tests ne dépendent alors ni de `.env` ni des données d'un membre du groupe.
+
+## Étape 12 (bonus) — L'écran d'autorisation
+- **Le parcours** : StatMiam (`/partenaire`) envoie le client sur Miamzy (`/autoriser`), le client se connecte et répond, puis Miamzy le renvoie chez StatMiam avec un code, échangé contre un jeton. C'est le parcours « Authorization Code » d'OAuth 2, en simplifié.
+- **Le client se connecte chez Miamzy, jamais chez le partenaire**, parce que le partenaire ne doit pas voir son mot de passe.
+- **L'adresse contient un code, pas le jeton**, parce qu'une adresse reste dans l'historique du navigateur. Le code marche une seule fois, pendant une minute.
+- **PKCE** : le partenaire garde un secret et n'envoie d'abord que son empreinte, parce qu'un code volé ne sert alors à rien sans ce secret.
+- **L'adresse de retour est fixée dans le code (`server/utils/consent.ts`)**, jamais lue dans la requête, parce qu'un pirate se ferait sinon envoyer le code.
+- **Même jeton qu'à l'étape 10, limité à un client au lieu d'un restaurant**, parce que les contrôles existent déjà et sont testés.
+- **Le client voit ses accords et les retire (`/v1/authorizations`)** : le jeton est refusé à la requête suivante. Lui seul peut le faire, un autre client ou l'admin reçoit 404.
+- **La page interdit d'être affichée dans un autre site**, parce qu'un pirate pourrait cacher le bouton « Autoriser » sous un faux bouton.
+- **Limites connues** : StatMiam est servi par le même serveur que Miamzy pour la démo. Les codes sont en mémoire : un redémarrage les efface. Il n'y a pas de page pour retirer un accord, seulement la route.

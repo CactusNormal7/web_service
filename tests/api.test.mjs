@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { SignJWT, decodeJwt } from 'jose'
 import { ROUTE_RULES } from '../server/utils/routeRules.ts'
@@ -769,6 +769,76 @@ test('[règle 8] un jeton signé avec une clé devinable est refusé, et aucun s
       assert.doesNotMatch(code, /(JWT_SECRET|DEMO_PASSWORD)\s*[=:]\s*["'`]\w/, `${file.name} contient un secret`)
     }
   }
+})
+
+// --- Bloc 2, étape 12 (bonus) : l'écran d'autorisation ---
+
+const APP = 'statmiam'
+const pkce = () => {
+  const codeVerifier = randomBytes(32).toString('base64url')
+  return { codeVerifier, codeChallenge: createHash('sha256').update(codeVerifier).digest('base64url') }
+}
+const authorize = (token, codeChallenge) => client(token)('/authorizations', { method: 'POST', body: { appId: APP, codeChallenge } })
+const exchange = body => client(null)('/partner-token', { method: 'POST', body: { appId: APP, ...body } })
+
+test('accord du client : le code donne un jeton limité à ses commandes, en lecture seule', async () => {
+  const { codeVerifier, codeChallenge } = pkce()
+  await createOrder(client())
+  const { status, body: { code } } = await authorize(clientToken, codeChallenge)
+  assert.equal(status, 201)
+  const grant = await exchange({ code, codeVerifier })
+  assert.equal(grant.status, 201)
+
+  const partner = client(grant.body.accessToken)
+  const orders = await partner('/orders?limit=100')
+  assert.equal(orders.status, 200)
+  assert.ok(orders.body.data.length > 0)
+  assert.ok(orders.body.data.every(o => o.userId === idOf(clientToken)))
+  assertProblem(await createOrder(partner), 403)
+  assertProblem(await partner(`/users/${idOf(clientToken)}`), 403)
+  assertProblem(await partner('/restaurants/1/orders'), 403)
+  assertProblem(await partner('/authorizations'), 403)
+})
+
+test('[règle 4] le client retire son accord → le jeton est refusé ; un autre client ne peut pas le faire à sa place', async () => {
+  const { codeVerifier, codeChallenge } = pkce()
+  const { code } = (await authorize(clientToken, codeChallenge)).body
+  const { id, accessToken } = (await exchange({ code, codeVerifier })).body
+
+  assertProblem(await client(client2Token)(`/authorizations/${id}`, { method: 'DELETE' }), 404)
+  assertProblem(await client(adminToken)(`/admin/partner-tokens/${id}`, { method: 'DELETE' }), 404)
+  assert.ok(!(await client(client2Token)('/authorizations')).body.data.some(g => g.id === id))
+  assert.equal((await client(accessToken)('/orders')).status, 200)
+
+  assert.equal((await client()(`/authorizations/${id}`, { method: 'DELETE' })).status, 204)
+  assertProblem(await client(accessToken)('/orders'), 401)
+  assert.ok((await client()('/authorizations')).body.data.find(g => g.id === id).revokedAt)
+})
+
+test('[règle 4] un code volé, rejoué ou inventé ne donne aucun jeton', async () => {
+  const grants = () => query('SELECT COUNT(*) AS n FROM partner_tokens')[0].n
+  const { codeVerifier, codeChallenge } = pkce()
+
+  const stolen = (await authorize(clientToken, codeChallenge)).body.code
+  const used = (await authorize(clientToken, codeChallenge)).body.code
+  assert.equal((await exchange({ code: used, codeVerifier })).status, 201)
+  const before = grants()
+
+  assertProblem(await exchange({ code: stolen, codeVerifier: pkce().codeVerifier }), 400) // volé, sans le secret du partenaire
+  assertProblem(await exchange({ code: stolen, codeVerifier }), 400) // détruit par l'essai raté
+  assertProblem(await exchange({ code: used, codeVerifier }), 400) // rejoué
+  assertProblem(await exchange({ code: 'invente', codeVerifier }), 400)
+  assertProblem(await authorize(clientToken, 'court'), 422)
+  assertProblem(await authorize(null, codeChallenge), 401)
+  assertProblem(await authorize(adminToken, codeChallenge), 403)
+  assert.equal(grants(), before)
+})
+
+test('l\'écran d\'autorisation ne peut pas être affiché dans la page d\'un autre site', async () => {
+  const res = await fetch(`http://localhost:${PORT}/autoriser`)
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('x-frame-options'), 'DENY')
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
 })
 
 // À garder en dernier : il bloque les connexions depuis cette adresse IP.

@@ -381,3 +381,31 @@ feat(tp2): vérifie les champs et les valeurs reçus
 **Changements effectués** : commit de l'étape 7, puis push sur `origin/main`.
 
 **Commit** : celui du prompt 31.
+
+## Prompt 33 — 13/12/2026
+> fait les étapes restantes
+
+**Changements effectués**
+- Étape 8 : `GET /v1/restaurants?q=` cherche un restaurant par son nom avec une requête préparée. `server/utils/pagination.ts` est partagé avec la liste des commandes.
+- Étape 9 : `scripts/cherche-secrets.sh` cherche nos secrets dans tout l'historique Git. Aucune fuite trouvée, hors mot de passe de démo visible dans `case_2/login.png`.
+- Étape 10 : jeton partenaire limité à la lecture des commandes d'un restaurant, avec les routes `/v1/admin/partner-tokens` et `GET /v1/restaurants/{id}/orders`.
+- Étape 11 : les tests qui rejouent une attaque portent le numéro de la règle du cours, règle 8 ajoutée, tableau des attaques dans `README.md`.
+- Étape 12 (bonus) : écran d'autorisation (`/autoriser`), fausse application partenaire (`/partenaire`), routes pour donner et retirer son accord.
+- `openapi.yaml` (1.10.0), `README.md` et `DECISIONS.md` mis à jour. 53 tests sur 53 passent.
+- `preuves/bloc2/case_8/` à `case_12/` : images et `preuve.md`, générées à partir de vraies requêtes.
+
+**Commits**
+```
+feat(tp2): ajoute la recherche de restaurants sans injection
+feat(tp2): cherche les secrets dans l'historique Git
+feat(tp2): ajoute le jeton partenaire en lecture seule
+test(tp2): rejoue une attaque par règle du cours
+feat(tp2): ajoute l'écran d'autorisation du partenaire
+```
+
+## Prompt 34 — 13/12/2026
+> c'est fait, fait des commits séparé
+
+**Changements effectués** : un commit par étape (8 à 12), puis push sur `origin/main`.
+
+**Commits** : ceux du prompt 33.

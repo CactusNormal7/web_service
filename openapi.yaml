@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.9.0
+  version: 1.10.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -11,9 +11,10 @@ info:
     - **Identifiants** : entiers positifs.
     - **Erreurs** : format Problem Details (RFC 9457), `Content-Type: application/problem+json`, même forme partout.
     - **Rate limiting** : 100 requêtes / 60 s par client (`X-Api-Key` si présent, sinon IP). Au-delà : `429` + `Retry-After`.
-    - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
+    - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login`, `POST /users` et `POST /partner-token`. Sinon `401`.
 
     Historique :
+    - **1.10.0** — accord du client (bloc 2, étape 12) : routes `/authorizations`, `/partner-apps/{appId}` et `/partner-token`. Ajout uniquement.
     - **1.9.0** — jetons partenaires (bloc 2, étape 10) : routes `/admin/partner-tokens`, nouvelle route `GET /restaurants/{restaurantId}/orders`. Ajout uniquement.
     - **1.8.0** — recherche (bloc 2, étape 8) : nouvelle route `GET /restaurants`. Ajout uniquement.
     - **1.7.0** — champs vérifiés (bloc 2, étape 7) : nouvelle route `PATCH /users/{userId}`. `phone` doit maintenant être un numéro.
@@ -247,6 +248,126 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /partner-apps/{appId}:
+    get:
+      summary: Nom d'une application partenaire, pour l'écran d'autorisation (client)
+      operationId: getPartnerApp
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string, example: statmiam }
+      responses:
+        '200':
+          description: L'application.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, redirectUri, scope]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  redirectUri: { type: string }
+                  scope: { type: string, const: 'orders:read' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /authorizations:
+    get:
+      summary: Lister les accords donnés aux partenaires (client)
+      operationId: listAuthorizations
+      responses:
+        '200':
+          description: Les accords, sans les jetons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PartnerAccess' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      summary: Donner son accord à une application (client)
+      operationId: createAuthorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appId, codeChallenge]
+              properties:
+                appId: { type: string, example: statmiam }
+                codeChallenge: { type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: Empreinte SHA-256 du `codeVerifier` (PKCE). }
+      responses:
+        '201':
+          description: Un code à usage unique, valable une minute.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, redirectUri]
+                properties:
+                  code: { type: string }
+                  redirectUri: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /authorizations/{tokenId}:
+    delete:
+      summary: Retirer son accord, tout de suite (client)
+      operationId: revokeAuthorization
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Accord retiré. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /partner-token:
+    post:
+      summary: Échanger le code contre un jeton limité aux commandes du client
+      operationId: exchangePartnerCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appId, code, codeVerifier]
+              properties:
+                appId: { type: string, example: statmiam }
+                code: { type: string }
+                codeVerifier: { type: string, minLength: 43, maxLength: 128 }
+      responses:
+        '201':
+          description: Le jeton partenaire. Il n'est montré qu'ici.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerToken' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /restaurants:

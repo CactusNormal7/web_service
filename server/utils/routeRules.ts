@@ -10,6 +10,8 @@ type Rule = 'public' | (Role | Scope)[]
 export const ROUTE_RULES: Record<string, Rule> = {
   'POST /v1/login': 'public',
   'POST /v1/users': 'public',
+  // Le partenaire n'a pas encore de jeton : c'est le code à usage unique qui prouve l'accord du client.
+  'POST /v1/partner-token': 'public',
 
   'GET /v1/users/:userId': ['client', 'livreur', 'admin'],
   'PATCH /v1/users/:userId': ['client', 'livreur', 'admin'],
@@ -24,6 +26,11 @@ export const ROUTE_RULES: Record<string, Rule> = {
 
   'GET /v1/drivers/:driverId/position': ['client', 'livreur', 'admin'],
   'PUT /v1/drivers/:driverId/position': ['livreur'],
+
+  'GET /v1/partner-apps/:appId': ['client'],
+  'GET /v1/authorizations': ['client'],
+  'POST /v1/authorizations': ['client'],
+  'DELETE /v1/authorizations/:tokenId': ['client'],
 
   'GET /v1/admin/orders': ['admin'],
   'POST /v1/admin/users': ['admin'],

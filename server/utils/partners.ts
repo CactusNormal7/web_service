@@ -60,3 +60,17 @@ export function revokeRestaurantToken(tokenId: string): boolean {
     .run(new Date().toISOString(), tokenId)
   return Number(changes) > 0
 }
+
+/** Accès que ce client a donnés lui-même. */
+export function listUserGrants(userId: number) {
+  const rows = useDb().prepare('SELECT * FROM partner_tokens WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').all(userId)
+  return (rows as unknown as PartnerTokenRow[]).map(toDto)
+}
+
+/** Le client retire son accord. Le propriétaire est dans la requête : on ne retire pas l'accord d'un autre. */
+export function revokeUserGrant(tokenId: string, userId: number): boolean {
+  const { changes } = useDb()
+    .prepare('UPDATE partner_tokens SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ? AND user_id = ?')
+    .run(new Date().toISOString(), tokenId, userId)
+  return Number(changes) > 0
+}
