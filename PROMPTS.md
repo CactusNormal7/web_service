@@ -103,3 +103,28 @@ docs(tp2): La recherche
 docs(tp2): « C'est bon, je l'ai retirée »
 docs(tp2): Neuf lignes, combien de failles ?
 ```
+
+## Prompt 7 — 13/12/2026
+> ok, cest quoi la suite du tp ?
+
+**Changements effectués** : aucun, rappel des étapes restantes du bloc 2.
+
+## Prompt 8 — 13/12/2026
+> fait le fichier reponse-bloc2.md alors, et reporte y les différents cas
+
+**Changements effectués**
+- Création de `REPONSES-BLOC2.md` à la racine : réponses des 9 cas reportées depuis `TP/bloc2/cas/`, rangées au format demandé (problème, ce que l'attaquant peut faire, règle, correction).
+- Quelques phrases ajoutées par l'IA pour compléter le format : cas 2 (essais jamais bloqués), cas 4 (lecture des données si la clé fuit), cas 5 (export des clients), cas 6 (API qui enregistre tout, billet à 0 €), cas 7 (texte collé dans le SQL), cas 8 (e-mails et accès à la base).
+- `README.md` : ajout de `REPONSES-BLOC2.md` dans le tableau des fichiers.
+
+**Commit**
+```
+docs(tp2): ajoute les réponses aux études de cas du bloc 2
+```
+
+## Prompt 9 — 13/12/2026
+> Cest ok, tu peux commit
+
+**Changements effectués** : commit de `REPONSES-BLOC2.md`, `README.md` et `PROMPTS.md`.
+
+**Commit** : celui du prompt 8.
