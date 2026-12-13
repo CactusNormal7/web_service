@@ -235,3 +235,28 @@ feat(tp2): ajoute la connexion et le jeton signé
 - `login.png` laissée de côté : le mot de passe du compte admin de démo y est visible.
 
 **Commit** : celui du prompt 17.
+
+## Prompt 21 — 13/12/2026
+> j'ai commit la capture, cest un test ce n'est pas grave 
+>
+> quelle est l'étape 3 ?
+
+**Changements effectués** : aucun, explication de l'étape 3 (jetons modifiés, sans signature ou signés avec une autre clé).
+
+## Prompt 22 — 13/12/2026
+> ok, liste les étapes pour faire les 3 tests
+
+**Changements effectués** : aucun, marche à suivre pour les 3 captures de l'étape 3.
+
+## Prompt 23 — 13/12/2026
+> tu peux commit
+
+**Changements effectués**
+- `preuves/bloc2/case_3/` : les 3 captures, et `preuve.md` avec le jeton envoyé et la réponse pour chaque attaque.
+- `tests/api.test.mjs` : 1 test ajouté (rôle modifié, sans signature, autre clé), 21 sur 21 passent.
+- `DECISIONS.md` : étape 3. `README.md` : nombre de tests.
+
+**Commit**
+```
+test(tp2): prouve qu'un jeton falsifié est refusé
+```

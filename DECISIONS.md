@@ -107,3 +107,8 @@ Une ligne = une décision + son « parce que ».
 - **Contrôle dans un middleware, avec une liste courte de routes publiques (connexion et inscription)**, parce qu'une route ajoutée plus tard est fermée par défaut.
 - **Sans `JWT_SECRET` d'au moins 32 caractères, l'API refuse de démarrer**, parce qu'une clé par défaut serait connue de tous.
 - **Limite connue : le rôle est figé dans le jeton**, donc un changement de rôle prend effet au plus 15 minutes plus tard.
+
+## Étape 3 — Un jeton qu'on ne peut pas modifier
+- **Le jeton est vérifié, pas seulement lu**, avec `jwtVerify` dans `server/utils/jwt.ts`, parce que le rôle n'est utilisé qu'une fois la signature et l'expiration contrôlées.
+- **Seul l'algorithme HS256 est accepté**, parce que c'est le serveur qui choisit l'algorithme, pas le jeton : un jeton sans signature (`alg: none`) est refusé.
+- **Même message 401 pour un jeton falsifié ou expiré**, parce qu'un attaquant n'a pas à savoir quelle vérification l'a bloqué.

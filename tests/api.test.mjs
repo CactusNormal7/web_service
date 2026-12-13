@@ -335,3 +335,25 @@ test('jeton expiré ou illisible → 401, jeton encore valable → 200', async (
   assert.equal(expired.headers.get('www-authenticate'), 'Bearer')
   assertProblem(await client('pas-un-jeton')('/orders/1'), 401)
 })
+
+// --- Bloc 2, étape 3 : un jeton qu'on ne peut pas modifier ---
+
+test('jeton falsifié (rôle modifié, sans signature, autre clé) → 401, le vrai jeton passe encore', async () => {
+  const [header, payload, signature] = clientToken.split('.')
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const admin = encode({ ...decodeJwt(clientToken), role: 'admin' })
+  const otherKey = await forge(now() + 60, 'une-cle-inventee-par-l-attaquant-123')
+
+  const forged = {
+    'rôle modifié': [header, admin, signature].join('.'),
+    'sans signature': [encode({ alg: 'none', typ: 'JWT' }), admin, ''].join('.'),
+    'signature retirée': [header, payload, ''].join('.'),
+    'autre clé': otherKey,
+  }
+  for (const [attack, token] of Object.entries(forged)) {
+    const res = await client(token)('/orders')
+    assert.equal(res.status, 401, attack)
+    assertProblem(res, 401)
+  }
+  assert.equal((await client()('/orders')).status, 200)
+})

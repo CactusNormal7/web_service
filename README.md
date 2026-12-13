@@ -89,7 +89,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 20 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 21 tests avec `node --test`.
 
 ## Regénérer les preuves
 
