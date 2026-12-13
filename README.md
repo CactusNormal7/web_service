@@ -104,6 +104,7 @@ Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 43
 
 ```bash
 pnpm build && scripts/preuves.sh       # preuves/bloc1/etape-1 à 7 + bonus
+scripts/cherche-secrets.sh             # cherche nos secrets dans tout l'historique Git
 scripts/rate-limit-loop.sh             # boucle de 200 requêtes (API lancée sur :3000)
 node --env-file=.env scripts/drivers-demo.mjs  # démo des 2 livreurs (API lancée sur :3000)
 ```

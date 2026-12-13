@@ -168,3 +168,11 @@ Une ligne = une décision + son « parce que ».
 - **Le SQL du projet a été relu : seuls trois morceaux sont insérés dans une requête** (`ORDER_COLUMNS`, les conditions écrites dans `access.ts`, une liste de `?`), et aucun ne vient du client. Un test échoue si un autre apparaît.
 - **`q` limité à 50 caractères**, parce qu'un nom de restaurant est court et qu'une recherche énorme coûte cher.
 - **Limite connue** : la recherche ignore les majuscules mais pas les accents (`creperie` ne trouve pas « Crêperie »).
+
+## Étape 9 — Aucun secret dans le code
+- **Nos secrets** : `JWT_SECRET` (la clé qui signe les jetons) et `DEMO_PASSWORD` (le mot de passe des comptes de démo). SQLite est un simple fichier : il n'y a pas de mot de passe de base, mais `.data/` est ignoré par Git.
+- **Ils vivent dans `.env`, ignoré par Git**, et `.env.example` donne les noms sans les valeurs, parce qu'on doit savoir quoi remplir sans voir le secret des autres.
+- **Un nouveau membre génère sa propre clé** avec `openssl rand -hex 32`, parce que chacun a sa base locale : il n'y a rien à partager. En production, la clé serait dans un coffre ou dans les secrets de l'hébergeur.
+- **L'API refuse de démarrer si la clé est absente ou fait moins de 32 caractères**, parce qu'une clé par défaut finirait en production.
+- **`scripts/cherche-secrets.sh` cherche nos secrets dans tous les commits**, parce qu'un secret effacé reste lisible dans l'historique. S'il trouve quelque chose, on change le secret.
+- **Limite connue** : `preuves/bloc2/case_2/login.png` montre le mot de passe des comptes de démo locaux. Il n'ouvre aucun service en ligne, mais il ne doit jamais servir ailleurs.
