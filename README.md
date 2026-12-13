@@ -99,7 +99,22 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 47 tests avec `node --test`.
+Cette seule commande build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 49 tests, ceux du TP 1 compris. Rien à préparer : les comptes de test, la clé de signature et les jetons sont créés au lancement, sans toucher à `.env` ni à `.data/`.
+
+### Les attaques rejouées
+
+Chaque test vérifie le code de refus et, quand l'attaque veut écrire, que rien n'a changé en base. Dans la sortie, ils commencent par `[règle N]`, le numéro de la règle du cours.
+
+| Règle | Attaque | Réponse |
+|---|---|---|
+| 1 — Connecté ne veut pas dire autorisé | Lire ou payer la commande d'un autre client | 404 |
+| 2 — Ne jamais laisser essayer à l'infini | Essayer des mots de passe en boucle, en parallèle, sur plusieurs comptes | 429 |
+| 3 — Un jeton se vérifie à chaque requête | Jeton absent, expiré, sans signature, ou avec le rôle modifié | 401 |
+| 4 — On délègue un accès limité | Écrire avec un jeton partenaire, lire un autre restaurant, utiliser un accès retiré | 403, 404, 401 |
+| 5 — L'API décide | Appeler une route admin en client, écrire l'adresse autrement | 403, 401 |
+| 6 — L'API vérifie | Envoyer `role: admin`, son propre prix, une quantité négative | ignoré, 422 |
+| 7 — Une donnée n'est jamais du code | `' OR '1'='1`, `UNION`, `DROP TABLE` dans la recherche | 0 résultat |
+| 8 — Un secret dans le code n'en est plus un | Jeton signé avec une clé devinable, API lancée sans clé | 401, refus de démarrer |
 
 ## Regénérer les preuves
 

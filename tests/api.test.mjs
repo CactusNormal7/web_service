@@ -251,7 +251,7 @@ const newUser = (extra = {}) => ({
   ...extra,
 })
 
-test('inscription avec "role": "admin" → le compte créé est client, en réponse comme en base', async () => {
+test('[règle 6] inscription avec "role": "admin" → le compte créé est client, en réponse comme en base', async () => {
   const input = newUser({ role: 'admin' })
   const res = await client(null)('/users', { method: 'POST', body: input })
   assert.equal(res.status, 201)
@@ -315,7 +315,7 @@ test('mauvais identifiants → 401, même réponse que le compte existe ou non',
   assert.deepEqual(seedAccount.body, wrongPassword.body)
 })
 
-test('toutes les routes du TP 1 → 401 sans jeton, et rien n\'est créé', async () => {
+test('[règle 3] toutes les routes du TP 1 → 401 sans jeton, et rien n\'est créé', async () => {
   const api = client(null)
   const count = () => query('SELECT (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM payments) AS payments')[0]
   const before = count()
@@ -334,7 +334,7 @@ test('toutes les routes du TP 1 → 401 sans jeton, et rien n\'est créé', asyn
   assert.deepEqual(count(), before)
 })
 
-test('une adresse écrite autrement ne contourne pas le contrôle du jeton', async () => {
+test('[règle 5] une adresse écrite autrement ne contourne pas le contrôle du jeton', async () => {
   for (const path of ['//v1/orders', '/v1//orders', '/v1/orders/', '/V1/orders', '/%761/orders', '/x/../v1/orders']) {
     const res = await fetch(`http://localhost:${PORT}${path}`, { headers: { 'X-Api-Key': 'contournement' } })
     const body = await res.text()
@@ -342,7 +342,7 @@ test('une adresse écrite autrement ne contourne pas le contrôle du jeton', asy
   }
 })
 
-test('jeton expiré ou illisible → 401, jeton encore valable → 200', async () => {
+test('[règle 3] jeton expiré ou illisible → 401, jeton encore valable → 200', async () => {
   assert.equal((await client(await forge(now() + 60))('/orders')).status, 200)
   const expired = await client(await forge(now() - 1))('/orders/1')
   assertProblem(expired, 401)
@@ -352,7 +352,7 @@ test('jeton expiré ou illisible → 401, jeton encore valable → 200', async (
 
 // --- Bloc 2, étape 3 : un jeton qu'on ne peut pas modifier ---
 
-test('jeton falsifié (rôle modifié, sans signature, autre clé) → 401, le vrai jeton passe encore', async () => {
+test('[règle 3] jeton falsifié (rôle modifié, sans signature, autre clé) → 401, le vrai jeton passe encore', async () => {
   const [header, payload, signature] = clientToken.split('.')
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
   const admin = encode({ ...decodeJwt(clientToken), role: 'admin' })
@@ -394,7 +394,7 @@ test('la liste ne contient que les commandes du client connecté, même en chang
   }
 })
 
-test('commande, paiements et profil d\'un autre → 404, comme s\'ils n\'existaient pas', async () => {
+test('[règle 1] commande, paiements et profil d\'un autre → 404, comme s\'ils n\'existaient pas', async () => {
   const order = (await createOrder(client())).body
   const intruder = client(client2Token)
   assertProblem(await intruder(`/orders/${order.id}`), 404)
@@ -407,7 +407,7 @@ test('commande, paiements et profil d\'un autre → 404, comme s\'ils n\'existai
   assert.equal(hidden.body.detail.replace(order.id, 'N'), missing.body.detail.replace('999999', 'N'))
 })
 
-test('payer la commande d\'un autre est refusé et rien n\'est débité, même en rejouant sa clé', async () => {
+test('[règle 1] payer la commande d\'un autre est refusé et rien n\'est débité, même en rejouant sa clé', async () => {
   const owner = client()
   const order = (await createOrder(owner)).body
   assertProblem(await payWith(client(client2Token), order.id), 404)
@@ -448,7 +448,7 @@ function assignDriver(orderId, driverId) {
   }
 }
 
-test('route admin : toutes les commandes pour l\'admin, 403 pour un client ou un livreur, 401 sans jeton', async () => {
+test('[règle 5] route admin : toutes les commandes pour l\'admin, 403 pour un client ou un livreur, 401 sans jeton', async () => {
   const res = await client(adminToken)('/admin/orders?limit=100')
   assert.equal(res.status, 200)
   assert.ok(new Set(res.body.data.map(o => o.userId)).size > 10)
@@ -458,7 +458,7 @@ test('route admin : toutes les commandes pour l\'admin, 403 pour un client ou un
   assertProblem(await client(null)('/admin/orders'), 401)
 })
 
-test('refus par défaut : chaque fichier de route a sa règle, une route sans règle est fermée', async () => {
+test('[règle 5] refus par défaut : chaque fichier de route a sa règle, une route sans règle est fermée', async () => {
   const files = readdirSync('server/routes/v1', { recursive: true }).filter(f => f.endsWith('.ts') && f !== '[...].ts')
   const routes = files.map((file) => {
     const [, path, method] = /^(.+)\.(get|post|put|patch|delete)\.ts$/.exec(file)
@@ -520,7 +520,7 @@ test('un client suit son livreur pendant la livraison, pas les autres livreurs',
   assertProblem(await api(path), 404)
 })
 
-test('seul un admin crée un admin ou promeut un compte', async () => {
+test('[règle 5] seul un admin crée un admin ou promeut un compte', async () => {
   const admin = client(adminToken)
   const post = (api, body) => api('/admin/users', { method: 'POST', body })
   const input = newUser({ role: 'admin' })
@@ -546,7 +546,7 @@ test('seul un admin crée un admin ou promeut un compte', async () => {
 
 // --- Bloc 2, étape 6 : une connexion qu'on ne peut pas forcer ---
 
-test('5 échecs sur un compte → 429 + Retry-After, même avec le bon mot de passe, et les échecs sont journalisés', async () => {
+test('[règle 2] 5 échecs sur un compte → 429 + Retry-After, même avec le bon mot de passe, et les échecs sont journalisés', async () => {
   const input = newUser()
   await client(null)('/users', { method: 'POST', body: input })
   const wrong = `mauvais-${randomUUID()}`
@@ -566,7 +566,7 @@ test('5 échecs sur un compte → 429 + Retry-After, même avec le bon mot de pa
   assert.ok(!serverLogs.includes(wrong) && !serverLogs.includes(input.password))
 })
 
-test('10 essais envoyés en même temps : 5 seulement sont vérifiés, pour un e-mail inconnu aussi', async () => {
+test('[règle 2] 10 essais envoyés en même temps : 5 seulement sont vérifiés, pour un e-mail inconnu aussi', async () => {
   const email = `inconnu-${randomUUID()}@example.com`
   const statuses = (await Promise.all(Array.from({ length: 10 }, () => login(email, 'mauvais-mot-de-passe')))).map(r => r.status)
   assert.deepEqual(statuses.sort(), [...Array(5).fill(401), ...Array(5).fill(429)])
@@ -584,7 +584,7 @@ test('le blocage se termine après le délai, et une connexion réussie remet le
 
 // --- Bloc 2, étape 7 : des champs et des valeurs vérifiés ---
 
-test('modifier son profil avec "role": "admin" → le rôle ne change pas, les champs prévus oui', async () => {
+test('[règle 6] modifier son profil avec "role": "admin" → le rôle ne change pas, les champs prévus oui', async () => {
   const id = idOf(clientToken)
   const before = query('SELECT * FROM users WHERE id = ?', id)[0]
   const res = await patch(client(), `/users/${id}`, { phone: '+33 6 99 88 77 66', role: 'admin', email: 'pirate@example.com', password_hash: 'x', id: 1 })
@@ -605,7 +605,7 @@ test('profil : celui d\'un autre → 404, valeur interdite ou aucun champ modifi
   assert.deepEqual(query('SELECT * FROM users WHERE id = ?', id)[0], before)
 })
 
-test('commande : quantité négative, nulle, décimale ou en texte → 422, et rien n\'est créé', async () => {
+test('[règle 6] commande : quantité négative, nulle, décimale ou en texte → 422, et rien n\'est créé', async () => {
   const api = client()
   const count = () => query('SELECT COUNT(*) AS n FROM orders')[0].n
   const before = count()
@@ -613,7 +613,7 @@ test('commande : quantité négative, nulle, décimale ou en texte → 422, et r
   assert.equal(count(), before)
 })
 
-test('commande avec son propre prix → prix, total et statut envoyés ignorés', async () => {
+test('[règle 6] commande avec son propre prix → prix, total et statut envoyés ignorés', async () => {
   const api = client()
   const normal = (await createOrder(api)).body
   const cheat = await createOrder(api, {
@@ -638,7 +638,7 @@ test('recherche : « piz » trouve toutes les pizzerias et rien d\'autre', async
   assert.equal((await client()('/restaurants?limit=100')).body.data.length, 25)
 })
 
-test('recherche : une injection SQL ou un joker renvoie 0 résultat et ne touche pas à la base', async () => {
+test('[règle 7] recherche : une injection SQL ou un joker renvoie 0 résultat et ne touche pas à la base', async () => {
   const attacks = ["' OR '1'='1", "%' OR '1'='1", "' UNION SELECT id, email, password_hash FROM users --", "'; DROP TABLE users; --", '%', '_', '\\']
   for (const q of attacks) {
     const res = await search(q)
@@ -649,7 +649,7 @@ test('recherche : une injection SQL ou un joker renvoie 0 résultat et ne touche
   assert.ok(query('SELECT COUNT(*) AS n FROM users')[0].n >= 200)
 })
 
-test('aucune requête SQL du projet n\'insère autre chose que des morceaux écrits dans le code', () => {
+test('[règle 7] aucune requête SQL du projet n\'insère autre chose que des morceaux écrits dans le code', () => {
   const allowed = ['ORDER_COLUMNS', 'where', 'placeholders']
   const files = readdirSync('server', { recursive: true }).filter(f => f.endsWith('.ts'))
   let checked = 0
@@ -673,7 +673,7 @@ async function partnerToken(restaurantId = 1) {
   return res.body
 }
 
-test('partenaire : lit les commandes de son restaurant, pas celles d\'un autre', async () => {
+test('[règle 4] partenaire : lit les commandes de son restaurant, pas celles d\'un autre', async () => {
   const { accessToken } = await partnerToken(1)
   const api = client(accessToken)
 
@@ -689,7 +689,7 @@ test('partenaire : lit les commandes de son restaurant, pas celles d\'un autre',
   assertProblem(await api(`/orders/${other}`), 404)
 })
 
-test('partenaire : créer, payer, ou toute autre route → 403, et rien ne change en base', async () => {
+test('[règle 4] partenaire : créer, payer, ou toute autre route → 403, et rien ne change en base', async () => {
   const order = (await createOrder(client())).body
   const { accessToken } = await partnerToken(1)
   const api = client(accessToken)
@@ -707,7 +707,7 @@ test('partenaire : créer, payer, ou toute autre route → 403, et rien ne chang
   assert.deepEqual(counts(), before)
 })
 
-test('partenaire : un accès retiré est refusé tout de suite, les autres continuent', async () => {
+test('[règle 4] partenaire : un accès retiré est refusé tout de suite, les autres continuent', async () => {
   const a = await partnerToken(1)
   const b = await partnerToken(1)
   assert.equal((await client(a.accessToken)('/restaurants/1/orders')).status, 200)
@@ -723,7 +723,7 @@ test('partenaire : un accès retiré est refusé tout de suite, les autres conti
   assertProblem(await admin('/admin/partner-tokens/inconnu', { method: 'DELETE' }), 404)
 })
 
-test('partenaire : seul un admin émet un jeton, et modifier ses limites casse la signature', async () => {
+test('[règle 4] partenaire : seul un admin émet un jeton, et modifier ses limites casse la signature', async () => {
   const body = { partner: 'Pirate', restaurantId: 1 }
   assertProblem(await client()('/admin/partner-tokens', { method: 'POST', body }), 403)
   for (const bad of [{ partner: 'X' }, { partner: '', restaurantId: 1 }, { partner: 'X', restaurantId: 9999 }, { partner: 'X', restaurantId: '1' }]) {
@@ -736,8 +736,43 @@ test('partenaire : seul un admin émet un jeton, et modifier ses limites casse l
   assertProblem(await client(forged)('/restaurants/2/orders'), 401)
 })
 
+// --- Bloc 2, étape 11 : les attaques du cours, une par règle au minimum (voir le tableau du README) ---
+
+test('[règle 8] sans clé de signature, ou avec une clé trop courte, l\'API refuse de démarrer', async () => {
+  for (const secret of ['', 'secret', 'x'.repeat(31)]) {
+    const child = spawn(process.execPath, ['.output/server/index.mjs'], {
+      env: { ...process.env, PORT: String(PORT + 1000), DB_PATH: join(dataDir, 'jamais.sqlite'), JWT_SECRET: secret },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    })
+    let logs = ''
+    child.stderr.on('data', (chunk) => { logs += chunk })
+    const timer = setTimeout(() => child.kill(), 5000)
+    const code = await new Promise(resolve => child.on('close', resolve))
+    clearTimeout(timer)
+    assert.ok(code > 0, `démarrée avec une clé de ${secret.length} caractères`)
+    assert.match(logs, /JWT_SECRET/)
+  }
+})
+
+test('[règle 8] un jeton signé avec une clé devinable est refusé, et aucun secret n\'est dans le code ni le build', async () => {
+  for (const key of ['secret', 'changeme', 'JWT_SECRET', 'miamzy'.repeat(6)]) {
+    const forged = await new SignJWT({ role: 'admin' }).setProtectedHeader({ alg: 'HS256' }).setSubject('1').setExpirationTime('5m')
+      .sign(new TextEncoder().encode(key))
+    assertProblem(await client(forged)('/admin/orders'), 401)
+  }
+
+  assert.match(readFileSync('.gitignore', 'utf8'), /^\.env$/m)
+  assert.doesNotMatch(readFileSync('.env.example', 'utf8'), /^(JWT_SECRET|DEMO_PASSWORD)=\S/m)
+  for (const dir of ['server', 'app', '.output/server/chunks', '.output/public']) {
+    for (const file of readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile() && /\.(ts|vue|m?js)$/.test(f.name))) {
+      const code = readFileSync(join(file.parentPath, file.name), 'utf8')
+      assert.doesNotMatch(code, /(JWT_SECRET|DEMO_PASSWORD)\s*[=:]\s*["'`]\w/, `${file.name} contient un secret`)
+    }
+  }
+})
+
 // À garder en dernier : il bloque les connexions depuis cette adresse IP.
-test('un mot de passe essayé sur beaucoup de comptes est bloqué par IP, même en changeant les en-têtes', async () => {
+test('[règle 2] un mot de passe essayé sur beaucoup de comptes est bloqué par IP, même en changeant les en-têtes', async () => {
   const statuses = []
   for (let i = 0; i < 25; i++) {
     const res = await fetch(`http://127.0.0.1:${PORT}/v1/login`, {

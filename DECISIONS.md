@@ -186,3 +186,9 @@ Une ligne = une décision + son « parce que ».
 - **30 jours au lieu de 15 minutes**, parce qu'un partenaire n'a pas de mot de passe pour se reconnecter. C'est acceptable car l'accès est révocable et en lecture seule.
 - **Le jeton est montré une seule fois et n'est pas enregistré**, parce qu'une fuite de la base ne doit pas donner les accès des partenaires.
 - **Limite connue** : le partenaire voit le `userId` des commandes. C'est un simple numéro, mais des statistiques pourraient s'en passer.
+
+## Étape 11 — Les tests de sécurité
+- **Au moins une attaque par règle du cours**, avec le numéro de la règle dans le nom du test, parce qu'on voit tout de suite quelle protection est cassée.
+- **Un test vérifie le refus ET que rien n'a changé en base**, parce qu'une API peut répondre 403 après avoir quand même enregistré.
+- **Les tests attaquent l'API de production par HTTP**, parce qu'un attaquant passe par là : tester les fonctions une par une ne verrait pas une route oubliée.
+- **Base, clé de signature et mot de passe neufs à chaque lancement**, parce que les tests ne dépendent alors ni de `.env` ni des données d'un membre du groupe.
