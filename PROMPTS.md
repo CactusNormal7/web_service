@@ -128,3 +128,65 @@ docs(tp2): ajoute les réponses aux études de cas du bloc 2
 **Changements effectués** : commit de `REPONSES-BLOC2.md`, `README.md` et `PROMPTS.md`.
 
 **Commit** : celui du prompt 8.
+
+## Prompt 10 — 13/12/2026
+> ok pour Argon2id, mais il faut définir les différents rôles avant de codé 
+>
+> user et admin simplement, des admins peuvent créer des user admin / promouvoir des user en admin
+
+**Changements effectués**
+- `DECISIONS.md` : début de la partie bloc 2, étape 1 (rôles `user` et `admin`, tableau des droits, création des admins, choix d'Argon2id). Le cas du livreur reste à trancher.
+- Aucun code écrit.
+
+**Commit** : inclus dans le commit du prompt 11.
+
+## Prompt 11 — 13/12/2026
+> ah oui, le tp stipule : 
+>
+> • Client : commande, paie, consulte ses commandes et son profil
+> • Livreur : voit les commandes qu'il livre, les marque livrées
+> • Admin : voit tout
+>
+> donc fait cela
+
+**Changements effectués**
+- `DECISIONS.md` : trois rôles (`client`, `livreur`, `admin`) à la place de `user` / `admin`, tableau des droits et décisions de l'étape 1.
+- `server/utils/password.ts` : hachage Argon2id (natif dans Node, aucune dépendance).
+- `server/utils/db.ts` : colonne `role` ajoutée à `users` ; les comptes existants deviennent `client`.
+- `server/utils/demoAccounts.ts` : 2 clients, 1 livreur et 1 admin, créés si `DEMO_PASSWORD` est défini.
+- `server/routes/v1/users/index.post.ts` : route d'inscription `POST /v1/users`, toujours `client`.
+- `openapi.yaml` (1.3.0), `README.md`, `.env.example`, `package.json` (Node ≥ 24.7, `pnpm start` lit `.env`).
+- `tests/api.test.mjs` : 3 tests ajoutés, 15 sur 15 passent.
+- `preuves/bloc2/etape-1.md` : preuve de l'étape (déplacée ensuite dans `preuves/bloc2/case_1/`).
+
+**Commit**
+```
+feat(tp2): ajoute les comptes, les rôles et l'inscription
+```
+
+## Prompt 12 — 13/12/2026
+> donne moi un body json pour tester
+
+**Changements effectués** : aucun, exemple de corps JSON pour tester `POST /v1/users`.
+
+## Prompt 13 — 13/12/2026
+> donne les informations de co pour la DB
+
+**Changements effectués** : aucun, rappel du chemin du fichier SQLite.
+
+## Prompt 14 — 13/12/2026
+> ok, cest bon
+>
+> comment on peut définir que la requête viens d'un admin ou non ?
+
+**Changements effectués** : aucun, explication du jeton signé et du contrôle de rôle (étapes 2 à 5).
+
+## Prompt 15 — 13/12/2026
+> il n'y a ni admin ni livreur dans la base, comment jexecute la seed ?
+
+**Changements effectués** : aucun, marche à suivre pour créer les comptes de démo (`DEMO_PASSWORD` dans `.env`, puis relancer l'API).
+
+## Prompt 16 — 13/12/2026
+> ça devrait etre bon, maintenant donne moi l'url pour la connection ainsi que le body pour la requete
+
+**Changements effectués** : aucun, la route de connexion n'existe pas encore (étape 2). URL et corps prévus donnés en réponse.

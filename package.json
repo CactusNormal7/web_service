@@ -9,7 +9,7 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "nuxt build && node --test tests/",
-    "start": "node .output/server/index.mjs"
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs"
   },
   "dependencies": {
     "nuxt": "^4.6.4",
@@ -17,6 +17,6 @@
     "vue-router": "^5.4.0"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24.7"
   }
 }

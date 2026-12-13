@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { seed } from './seed'
+import { seedDemoAccounts } from './demoAccounts'
 
 let db: DatabaseSync | undefined
 
@@ -16,6 +17,7 @@ export function useDb(): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   migrate(db)
   seed(db)
+  seedDemoAccounts(db)
   db.exec('UPDATE orders SET subtotal_cents = total_cents WHERE subtotal_cents IS NULL')
   return db
 }
@@ -91,6 +93,12 @@ function migrate(db: DatabaseSync) {
     `)
   }
   db.exec('UPDATE orders SET subtotal_cents = total_cents WHERE subtotal_cents IS NULL')
+
+  // Bloc 2, étape 1 : rôle de chaque compte. Les comptes existants deviennent « client ».
+  const userColumns = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name)
+  if (!userColumns.includes('role')) {
+    db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'client' CHECK (role IN ('client', 'livreur', 'admin'))")
+  }
   db.exec(`
     INSERT OR IGNORE INTO promo_codes (code, percent_off, active) VALUES
       ('BIENVENUE10', 10, 1),

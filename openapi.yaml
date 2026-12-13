@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.2.0
+  version: 1.3.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -11,9 +11,10 @@ info:
     - **Identifiants** : entiers positifs.
     - **Erreurs** : format Problem Details (RFC 9457), `Content-Type: application/problem+json`, même forme partout.
     - **Rate limiting** : 100 requêtes / 60 s par client (`X-Api-Key` si présent, sinon IP). Au-delà : `429` + `Retry-After`.
-    - Pas d'authentification pour l'instant (Bloc 2).
+    - Inscription possible, pas encore de connexion : les routes ne demandent pas de jeton (bloc 2, étape 2).
 
     Historique :
+    - **1.3.0** — inscription (bloc 2, étape 1) : nouvelle route `POST /users`. Ajout uniquement.
     - **1.2.0** — suivi du livreur (bonus étape 9) : nouvelles routes `/drivers/{driverId}/position`. Ajout uniquement.
     - **1.1.0** — codes promo. Ajouts uniquement (rien de renommé ni supprimé, `/v1` reste compatible) :
       champ facultatif `promoCode` à la création, champs `subtotalCents`, `discountCents`, `promoCode` dans `Order`.
@@ -134,6 +135,31 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Payment' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /users:
+    post:
+      summary: S'inscrire
+      operationId: registerUser
+      description: Crée toujours un compte `client`. Un champ `role` envoyé est ignoré. Le mot de passe n'est jamais renvoyé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewUser' }
+      responses:
+        '201':
+          description: Compte créé.
+          headers:
+            Location:
+              description: URL du profil créé.
+              schema: { type: string, example: /v1/users/205 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /users/{userId}:
@@ -284,6 +310,27 @@ components:
         currency: { type: string, const: EUR }
         status: { type: string, enum: [succeeded] }
         createdAt: { type: string, format: date-time }
+
+    NewUser:
+      type: object
+      required: [displayName, email, phone, address, password]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, minLength: 1, maxLength: 20 }
+        address: { type: string, minLength: 1, maxLength: 200 }
+        password: { type: string, format: password, minLength: 12, maxLength: 128, writeOnly: true }
+
+    Account:
+      type: object
+      required: [id, displayName, email, role, memberSince]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        displayName: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [client, livreur, admin] }
+        memberSince: { type: string, format: date-time }
 
     UserProfile:
       type: object

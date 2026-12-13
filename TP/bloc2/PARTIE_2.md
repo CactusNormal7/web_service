@@ -14,7 +14,7 @@ Vrais clients, vrais paiements, et quelqu'un qui va essayer.
 | Admin | tout voir |
 | Partenaire (étape 10) | lire les commandes d'un restaurant, rien modifier |
 
-Chaque étape : questions à trancher (→ `DECISIONS.md`) → résultat attendu (vérifié) → preuve dans `preuves/bloc2/`.
+Chaque étape : questions à trancher (→ `DECISIONS.md`) → résultat attendu (vérifié) → preuve dans `preuves/bloc2/case_N/` (N = numéro de l'étape).
 
 ---
 

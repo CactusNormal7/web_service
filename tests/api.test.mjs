@@ -7,17 +7,19 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 
 const PORT = 3100 + Math.floor(Math.random() * 800)
 const BASE = `http://localhost:${PORT}/v1`
 const RATE_LIMIT_MAX = 30
+const DEMO_PASSWORD = `demo-${randomUUID()}`
 let server
 let dataDir
 
 before(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'miamzy-test-'))
   server = spawn(process.execPath, ['.output/server/index.mjs'], {
-    env: { ...process.env, PORT: String(PORT), DB_PATH: join(dataDir, 'db.sqlite'), RATE_LIMIT_MAX: String(RATE_LIMIT_MAX) },
+    env: { ...process.env, PORT: String(PORT), DB_PATH: join(dataDir, 'db.sqlite'), RATE_LIMIT_MAX: String(RATE_LIMIT_MAX), DEMO_PASSWORD },
     stdio: 'inherit',
   })
   for (let i = 0; i < 100; i++) {
@@ -201,4 +203,61 @@ test('bonus livreur : 20 positions d\'un coup → 429 pour lui seul, les autres 
   assert.equal(calm.status, 200)
   const read = await client()('/drivers/2/position')
   assert.equal(read.body.lat, 45.9)
+})
+
+// --- Bloc 2, étape 1 : comptes et rôles ---
+
+/** Lit directement la base du serveur de test, pour vérifier ce qui est vraiment enregistré. */
+function query(sql, ...params) {
+  const db = new DatabaseSync(join(dataDir, 'db.sqlite'), { readOnly: true })
+  try {
+    return db.prepare(sql).all(...params)
+  } finally {
+    db.close()
+  }
+}
+
+const newUser = (extra = {}) => ({
+  displayName: 'Nina T.',
+  email: `nina-${randomUUID()}@example.com`,
+  phone: '0611223344',
+  address: '3 rue du Test, Lyon',
+  password: 'un-mot-de-passe-long',
+  ...extra,
+})
+
+test('inscription avec "role": "admin" → le compte créé est client, en réponse comme en base', async () => {
+  const input = newUser({ role: 'admin' })
+  const res = await client()('/users', { method: 'POST', body: input })
+  assert.equal(res.status, 201)
+  assert.equal(res.headers.get('location'), `/v1/users/${res.body.id}`)
+  assert.equal(res.body.role, 'client')
+  assert.equal(query('SELECT role FROM users WHERE id = ?', res.body.id)[0].role, 'client')
+})
+
+test('le mot de passe est haché en Argon2id avec un sel, et absent de la réponse', async () => {
+  const api = client()
+  const a = await api('/users', { method: 'POST', body: newUser() })
+  const b = await api('/users', { method: 'POST', body: newUser() })
+  assert.deepEqual(Object.keys(a.body).sort(), ['displayName', 'email', 'id', 'memberSince', 'role'])
+
+  const [hashA, hashB] = [a, b].map(r => query('SELECT password_hash FROM users WHERE id = ?', r.body.id)[0].password_hash)
+  for (const hash of [hashA, hashB]) {
+    assert.match(hash, /^\$argon2id\$v=19\$/)
+    assert.ok(!hash.includes('un-mot-de-passe-long'))
+  }
+  assert.notEqual(hashA, hashB, 'deux mots de passe identiques doivent donner deux hachages différents')
+
+  const roles = query("SELECT role, COUNT(*) AS n FROM users WHERE email LIKE '%@miamzy.test' GROUP BY role ORDER BY role")
+  assert.deepEqual(roles.map(r => [r.role, r.n]), [['admin', 1], ['client', 2], ['livreur', 1]])
+})
+
+test('inscription refusée : e-mail déjà pris → 409, mot de passe trop court ou e-mail invalide → 422', async () => {
+  const api = client()
+  const input = newUser()
+  assert.equal((await api('/users', { method: 'POST', body: input })).status, 201)
+  assertProblem(await api('/users', { method: 'POST', body: { ...input, email: input.email.toUpperCase() } }), 409)
+  assertProblem(await api('/users', { method: 'POST', body: newUser({ password: 'court' }) }), 422)
+  assertProblem(await api('/users', { method: 'POST', body: newUser({ email: 'pas-un-email' }) }), 422)
+  assert.equal(query('SELECT COUNT(*) AS n FROM users WHERE email = ?', input.email)[0].n, 1)
 })

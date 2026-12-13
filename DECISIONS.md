@@ -72,3 +72,27 @@ Une ligne = une décision + son « parce que ».
 - **`PUT /v1/drivers/{id}/position`**, parce qu'on remplace la position courante : renvoyer deux fois la même position ne change rien (idempotent).
 - **Limite propre à chaque livreur : 3 positions / 5 s, vérifiée avant de lire le corps**, parce qu'un livreur normal en envoie une toutes les 5 s (+ marge réseau) et qu'un livreur bugué ne doit bloquer que lui.
 - **Positions gardées en mémoire, pas en base**, parce qu'on n'a besoin que de la dernière, qu'elle est périmée en quelques secondes, et que des milliers d'écritures par minute ne doivent pas ralentir les commandes. Avec plusieurs serveurs : Redis avec une expiration de 30 s.
+
+---
+
+# Bloc 2 — Sécuriser l'API
+
+## Étape 1 — Des comptes et des rôles
+- **Trois rôles : `client`, `livreur` et `admin`**, parce que ce sont ceux du sujet et que chacun a des droits différents. Le partenaire (étape 10) aura un jeton limité, pas un rôle.
+- **Seul un admin peut créer un compte admin ou promouvoir un compte en admin**, parce que sinon n'importe qui se donne tous les droits.
+- **L'inscription publique crée toujours un `client`, quoi qu'on envoie**, parce que le rôle ne vient jamais du client (règle 6).
+- **Le premier admin est créé par le seed**, parce qu'il faut déjà un admin pour en créer un autre.
+- **Les routes réservées à l'admin arrivent avec les jetons (étapes 2 et 5)**, parce que sans connexion, tout le monde pourrait les appeler.
+- **Mots de passe hachés avec Argon2id (natif dans Node ≥ 24.7, 19 Mio, 2 passes)**, parce qu'il est lent et gourmand en mémoire exprès, avec un sel par mot de passe. SHA-256 est fait pour être rapide : un attaquant qui vole la base teste des milliards de mots de passe par seconde.
+- **Mot de passe des comptes de démo dans `DEMO_PASSWORD`, sinon ils ne sont pas créés**, parce qu'un mot de passe admin écrit dans le code serait public (règle 8).
+- **E-mail déjà pris → 409**, parce que l'utilisateur doit comprendre pourquoi son inscription échoue. Limite connue : cela révèle qu'un compte existe.
+
+| Action | Sans compte | `client` | `livreur` | `admin` |
+|---|---|---|---|---|
+| S'inscrire, se connecter | oui | oui | oui | oui |
+| Passer une commande, la payer | non | oui, les siennes | non | non |
+| Voir une commande | non | les siennes | celles qu'il livre | toutes |
+| Marquer une commande livrée | non | non | celles qu'il livre | non |
+| Envoyer sa position | non | non | la sienne | non |
+| Voir un profil | non | le sien | le sien | tous |
+| Créer un admin, promouvoir un compte | non | non | non | oui |

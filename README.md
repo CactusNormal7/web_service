@@ -10,7 +10,7 @@ API de livraison de repas (TP « Diagnostiquer, puis construire », partie 2).
 | `REPONSES-BLOC2.md` | Réponses aux 9 études de cas du bloc 2 |
 | `PROMPTS.md` | Journal des prompts envoyés à l'IA, avec les changements effectués |
 | `preuves/bloc1/` | Preuves du TP 1 (étapes 1 à 8 + bonus) |
-| `preuves/bloc2/` | Preuves du TP 2 |
+| `preuves/bloc2/case_N/` | Preuves du TP 2, un dossier par étape |
 | `tests/api.test.mjs` | Tests automatisés |
 
 ## Stack
@@ -19,7 +19,7 @@ Nuxt 4 (serveur Nitro) + TypeScript, base SQLite via `node:sqlite` (natif dans N
 
 ## Lancer l'API
 
-Prérequis : Node ≥ 22.13 et pnpm.
+Prérequis : Node ≥ 24.7 (Argon2id natif) et pnpm.
 
 ```bash
 pnpm install
@@ -31,7 +31,16 @@ pnpm build && pnpm start
 Au premier démarrage, la base `.data/db.sqlite` est créée et remplie (25 restaurants, 200 utilisateurs, 5 000 commandes).
 Pour repartir de zéro : `rm -rf .data`.
 
-Variables d'environnement (facultatives) : `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
+### Comptes de démo
+
+```bash
+cp .env.example .env     # puis choisir une valeur pour DEMO_PASSWORD
+```
+
+Au démarrage suivant, 4 comptes sont créés avec ce mot de passe : `client1@miamzy.test`, `client2@miamzy.test`, `livreur@miamzy.test` et `admin@miamzy.test`.
+Sans `DEMO_PASSWORD`, ils ne sont pas créés.
+
+Variables d'environnement (facultatives) : `DEMO_PASSWORD`, `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
 
 ## Routes
 
@@ -42,6 +51,7 @@ Variables d'environnement (facultatives) : `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (
 | POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
 | POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
 | GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
+| POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
 | GET | `/v1/users/{id}` | Profil public |
 | PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur |
 
@@ -63,7 +73,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments -H 'Idempotency-Key: 
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 12 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 15 tests avec `node --test`.
 
 ## Regénérer les preuves
 
