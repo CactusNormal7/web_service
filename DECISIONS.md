@@ -75,7 +75,7 @@ Une ligne = une décision + son « parce que ».
 
 ---
 
-# Bloc 2 — Sécuriser l'API
+# Bloc 2 — Sécuriser l'API — Groupe : Jules BESSON
 
 ## Étape 1 — Des comptes et des rôles
 - **Trois rôles : `client`, `livreur` et `admin`**, parce que ce sont ceux du sujet et que chacun a des droits différents. Le partenaire (étape 10) aura un jeton limité, pas un rôle.
@@ -97,6 +97,8 @@ Une ligne = une décision + son « parce que ».
 | Voir un profil | non | le sien | le sien | tous |
 | Créer un admin, promouvoir un compte | non | non | non | oui |
 
+- **Écarté** : SHA-256 pour les mots de passe, parce qu'il est trop rapide. Un rôle « partenaire », parce qu'un jeton limité suffit.
+
 ## Étape 2 — Une connexion qui rend un jeton
 - **Le jeton contient l'identifiant (`sub`), le rôle et les dates (`iat`, `exp`), rien d'autre**, parce que n'importe qui peut lire un JWT : pas d'e-mail, pas de téléphone, et surtout pas de mot de passe.
 - **Signature HS256**, parce que la même API signe et vérifie : une seule clé secrète suffit. RS256 servirait si d'autres services devaient vérifier nos jetons.
@@ -107,11 +109,13 @@ Une ligne = une décision + son « parce que ».
 - **Contrôle dans un middleware, avec une liste courte de routes publiques (connexion et inscription)**, parce qu'une route ajoutée plus tard est fermée par défaut.
 - **Sans `JWT_SECRET` d'au moins 32 caractères, l'API refuse de démarrer**, parce qu'une clé par défaut serait connue de tous.
 - **Limite connue : le rôle est figé dans le jeton**, donc un changement de rôle prend effet au plus 15 minutes plus tard.
+- **Écarté** : RS256, parce qu'un seul service signe et vérifie. Le jeton de renouvellement, parce qu'il n'est pas demandé et qu'il faudrait le stocker et le révoquer.
 
 ## Étape 3 — Un jeton qu'on ne peut pas modifier
 - **Le jeton est vérifié, pas seulement lu**, avec `jwtVerify` dans `server/utils/jwt.ts`, parce que le rôle n'est utilisé qu'une fois la signature et l'expiration contrôlées.
 - **Seul l'algorithme HS256 est accepté**, parce que c'est le serveur qui choisit l'algorithme, pas le jeton : un jeton sans signature (`alg: none`) est refusé.
 - **Même message 401 pour un jeton falsifié ou expiré**, parce qu'un attaquant n'a pas à savoir quelle vérification l'a bloqué.
+- **Écarté** : lire le jeton avec un simple décodage, parce que n'importe qui pourrait y écrire `admin`. Laisser le jeton choisir son algorithme, parce que `none` passerait.
 
 ## Étape 4 — Chacun ses commandes
 - **L'identité vient toujours du jeton vérifié**, jamais de l'URL ni du corps, parce que le client peut écrire ce qu'il veut dedans. Le `userId` envoyé à la création d'une commande est ignoré (et non refusé), pour ne pas casser les anciennes applis.
@@ -121,6 +125,7 @@ Une ligne = une décision + son « parce que ».
 - **Payer : seulement sa propre commande.** Un autre client reçoit 404. L'admin reçoit 403, parce qu'il voit déjà la commande : il n'y a rien à cacher.
 - **Le propriétaire est vérifié avant l'`Idempotency-Key`**, parce que sinon rejouer la clé d'un autre renverrait son paiement.
 - **Colonne `driver_id` ajoutée aux commandes**, parce qu'il faut savoir qui livre quoi. Pour l'instant, c'est le seed qui attribue 10 commandes au livreur de démo.
+- **Écarté** : répondre 403 pour la commande d'un autre, parce que cela confirme qu'elle existe. Refuser un `userId` envoyé en trop, parce que cela casserait les anciennes applis.
 
 ## Étape 5 — Des routes réservées
 - **Un seul tableau « route → rôles autorisés » (`server/utils/routeRules.ts`), lu avant chaque requête**, parce qu'un contrôle écrit dans chaque route finit par être oublié.
@@ -132,6 +137,7 @@ Une ligne = une décision + son « parce que ».
 - **Date de livraison dans une colonne à part (`delivered_at`)**, parce que SQLite ne sait pas modifier la contrainte sur `status` sans recréer la table. L'API renvoie `status: delivered`.
 - **L'identifiant d'un livreur est maintenant celui de son compte** (avant : 20 livreurs simulés), parce qu'il faut savoir que c'est bien lui qui envoie sa position. Un client ne suit que le livreur de sa commande en cours.
 - **Limites connues** : un changement de rôle attend le prochain jeton (15 minutes au plus), et aucune route ne permet encore d'attribuer une livraison ni de retirer le rôle admin.
+- **Écarté** : un contrôle du rôle écrit dans chaque route, parce qu'on finit par en oublier un. Recréer la table des commandes pour ajouter le statut « livrée », parce qu'une colonne suffit.
 
 ## Étape 6 — Une connexion qu'on ne peut pas forcer
 - **Les échecs sont comptés par compte et par adresse IP**, parce que les deux attaques existent : beaucoup de mots de passe sur un compte, ou un mot de passe sur beaucoup de comptes.
@@ -142,6 +148,7 @@ Une ligne = une décision + son « parce que ».
 - **L'essai est compté avant de vérifier le mot de passe**, parce que sinon 100 requêtes envoyées en même temps passeraient toutes.
 - **Les échecs sont écrits dans les journaux (e-mail, IP, nombre d'échecs), jamais le mot de passe essayé**, parce qu'il est souvent presque le bon.
 - **Limites connues** : quelqu'un peut bloquer exprès le compte d'un autre pendant 15 minutes. Les compteurs sont en mémoire : ils repartent à zéro au redémarrage, et il faudrait Redis avec plusieurs serveurs. Derrière un proxy, il faudrait lire l'IP qu'il transmet.
+- **Écarté** : garder seulement la limite du TP 1, parce qu'elle laisse 100 essais par minute. Compter par `X-Api-Key`, parce que l'attaquant la change quand il veut.
 
 ## Étape 7 — Des champs et des valeurs vérifiés
 
@@ -161,6 +168,7 @@ Une ligne = une décision + son « parce que ».
 - **Un champ non prévu est ignoré, une valeur interdite est refusée (422)**, parce qu'ignorer un champ en trop ne casse pas les anciennes applis, alors qu'une mauvaise valeur est une erreur à corriger.
 - **Un profil ne peut être modifié que par son propriétaire, même l'admin reçoit 404**, parce que l'admin « voit tout » mais ne change pas les données des autres.
 - **L'e-mail et le mot de passe ne se modifient pas ici**, parce qu'ils servent à se connecter : il faudrait redemander le mot de passe actuel.
+- **Écarté** : enregistrer le corps entier de la requête, parce que `role` ou `prix` passeraient. Refuser les champs en trop, parce que cela casserait les anciennes applis.
 
 ## Étape 8 — Une recherche sans injection
 - **Requêtes préparées partout, sans ORM** : la structure du SQL est écrite dans le code, les valeurs reçues sont envoyées à part avec des `?`, parce qu'un texte reçu ne peut alors jamais devenir du SQL.
@@ -168,6 +176,7 @@ Une ligne = une décision + son « parce que ».
 - **Le SQL du projet a été relu : seuls trois morceaux sont insérés dans une requête** (`ORDER_COLUMNS`, les conditions écrites dans `access.ts`, une liste de `?`), et aucun ne vient du client. Un test échoue si un autre apparaît.
 - **`q` limité à 50 caractères**, parce qu'un nom de restaurant est court et qu'une recherche énorme coûte cher.
 - **Limite connue** : la recherche ignore les majuscules mais pas les accents (`creperie` ne trouve pas « Crêperie »).
+- **Écarté** : coller le texte cherché dans le SQL, même nettoyé, parce qu'un oubli suffit pour une injection. Un ORM, parce que les requêtes préparées suffisent ici.
 
 ## Étape 9 — Aucun secret dans le code
 - **Nos secrets** : `JWT_SECRET` (la clé qui signe les jetons) et `DEMO_PASSWORD` (le mot de passe des comptes de démo). SQLite est un simple fichier : il n'y a pas de mot de passe de base, mais `.data/` est ignoré par Git.
@@ -176,6 +185,7 @@ Une ligne = une décision + son « parce que ».
 - **L'API refuse de démarrer si la clé est absente ou fait moins de 32 caractères**, parce qu'une clé par défaut finirait en production.
 - **`scripts/cherche-secrets.sh` cherche nos secrets dans tous les commits**, parce qu'un secret effacé reste lisible dans l'historique. S'il trouve quelque chose, on change le secret.
 - **Limite connue** : `preuves/bloc2/case_2/login.png` montre le mot de passe des comptes de démo locaux. Il n'ouvre aucun service en ligne, mais il ne doit jamais servir ailleurs.
+- **Écarté** : une clé par défaut dans le code, parce qu'elle finirait en production. Partager une même clé dans le groupe, parce que chacun a sa base locale.
 
 ## Étape 10 — Un jeton partenaire en lecture seule
 - **Le jeton dit ce qu'il autorise : un droit (`scope: orders:read`) et une limite (`restaurantId`)**, parce qu'un partenaire ne doit recevoir que ce dont il a besoin. Il est signé, donc il ne peut pas changer de restaurant.
@@ -186,12 +196,14 @@ Une ligne = une décision + son « parce que ».
 - **30 jours au lieu de 15 minutes**, parce qu'un partenaire n'a pas de mot de passe pour se reconnecter. C'est acceptable car l'accès est révocable et en lecture seule.
 - **Le jeton est montré une seule fois et n'est pas enregistré**, parce qu'une fuite de la base ne doit pas donner les accès des partenaires.
 - **Limite connue** : le partenaire voit le `userId` des commandes. C'est un simple numéro, mais des statistiques pourraient s'en passer.
+- **Écarté** : un compte ou une clé qui ouvre tout, parce que le partenaire n'a besoin que de lire un restaurant. Changer la clé de signature pour retirer un accès, parce que cela couperait tout le monde.
 
 ## Étape 11 — Les tests de sécurité
 - **Au moins une attaque par règle du cours**, avec le numéro de la règle dans le nom du test, parce qu'on voit tout de suite quelle protection est cassée.
 - **Un test vérifie le refus ET que rien n'a changé en base**, parce qu'une API peut répondre 403 après avoir quand même enregistré.
 - **Les tests attaquent l'API de production par HTTP**, parce qu'un attaquant passe par là : tester les fonctions une par une ne verrait pas une route oubliée.
 - **Base, clé de signature et mot de passe neufs à chaque lancement**, parce que les tests ne dépendent alors ni de `.env` ni des données d'un membre du groupe.
+- **Écarté** : tester les fonctions une par une, parce que cela ne verrait pas une route oubliée. Utiliser la base locale, parce que le résultat dépendrait des données de chacun.
 
 ## Étape 12 (bonus) — L'écran d'autorisation
 - **Le parcours** : StatMiam (`/partenaire`) envoie le client sur Miamzy (`/autoriser`), le client se connecte et répond, puis Miamzy le renvoie chez StatMiam avec un code, échangé contre un jeton. C'est le parcours « Authorization Code » d'OAuth 2, en simplifié.
@@ -203,3 +215,4 @@ Une ligne = une décision + son « parce que ».
 - **Le client voit ses accords et les retire (`/v1/authorizations`)** : le jeton est refusé à la requête suivante. Lui seul peut le faire, un autre client ou l'admin reçoit 404.
 - **La page interdit d'être affichée dans un autre site**, parce qu'un pirate pourrait cacher le bouton « Autoriser » sous un faux bouton.
 - **Limites connues** : StatMiam est servi par le même serveur que Miamzy pour la démo. Les codes sont en mémoire : un redémarrage les efface. Il n'y a pas de page pour retirer un accord, seulement la route.
+- **Écarté** : mettre le jeton dans l'adresse de retour, parce qu'elle reste dans l'historique du navigateur. Lire l'adresse de retour dans la requête, parce qu'un pirate y mettrait la sienne.
