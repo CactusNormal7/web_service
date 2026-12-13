@@ -1,4 +1,4 @@
-# Études de cas, bloc 2 — Groupe : ..............
+# Études de cas, bloc 2 — Groupe : Jules BESSON
 
 ## Cas 1 — Le bulletin de Léa
 - **Le problème :** la route vérifie que Léa est connectée et que le bulletin existe, mais pas que le bulletin est le sien.
