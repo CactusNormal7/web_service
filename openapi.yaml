@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.8.0
+  version: 1.9.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,7 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.9.0** — jetons partenaires (bloc 2, étape 10) : routes `/admin/partner-tokens`, nouvelle route `GET /restaurants/{restaurantId}/orders`. Ajout uniquement.
     - **1.8.0** — recherche (bloc 2, étape 8) : nouvelle route `GET /restaurants`. Ajout uniquement.
     - **1.7.0** — champs vérifiés (bloc 2, étape 7) : nouvelle route `PATCH /users/{userId}`. `phone` doit maintenant être un numéro.
     - **1.6.1** — connexion protégée (bloc 2, étape 6) : `429` après 5 échecs sur un compte ou 20 depuis une adresse IP.
@@ -188,6 +189,66 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /admin/partner-tokens:
+    get:
+      summary: Lister les accès donnés aux partenaires (admin)
+      operationId: adminListPartnerTokens
+      responses:
+        '200':
+          description: Les 100 derniers accès, sans les jetons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PartnerAccess' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      summary: Donner à un partenaire la lecture des commandes d'un restaurant (admin)
+      operationId: adminCreatePartnerToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [partner, restaurantId]
+              properties:
+                partner: { type: string, minLength: 1, maxLength: 80, example: StatResto }
+                restaurantId: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: L'accès créé. Le jeton n'est montré qu'ici.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerToken' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /admin/partner-tokens/{tokenId}:
+    delete:
+      summary: Retirer l'accès d'un partenaire, tout de suite (admin)
+      operationId: adminRevokePartnerToken
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Accès retiré. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /restaurants:
     get:
       summary: Chercher un restaurant par son nom (paginé)
@@ -234,6 +295,30 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /restaurants/{restaurantId}/orders:
+    get:
+      summary: Lister les commandes d'un restaurant (admin, ou partenaire avec un jeton pour ce restaurant)
+      operationId: listRestaurantOrders
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, default: 20, maximum: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Une page de commandes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
     post:
       summary: Créer une commande dans un restaurant
       operationId: createOrder
@@ -466,7 +551,8 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Jeton signé en HS256, valable 15 minutes au plus. Contient l'identifiant (`sub`), le rôle (`role`) et les dates (`iat`, `exp`).
+      description: >-
+        Jeton signé en HS256, valable 15 minutes au plus. Contient l'identifiant (`sub`), le rôle (`role`) et les dates (`iat`, `exp`). Un jeton partenaire dure 30 jours et contient un droit (`scope: orders:read`) et une limite (`restaurantId` ou `userId`) à la place du rôle : il ouvre seulement `GET /orders`, `GET /orders/{orderId}` et `GET /restaurants/{restaurantId}/orders`.
 
   parameters:
     DriverId:
@@ -568,6 +654,29 @@ components:
         accessToken: { type: string, description: Jeton JWT à renvoyer dans l'en-tête Authorization }
         tokenType: { type: string, const: Bearer }
         expiresIn: { type: integer, maximum: 900, description: Durée de vie en secondes }
+
+    PartnerAccess:
+      type: object
+      description: Limité à un restaurant (`restaurantId`) ou à un client (`userId`), jamais aux deux.
+      required: [id, partner, scope, createdAt, expiresAt, revokedAt]
+      properties:
+        id: { type: string, format: uuid }
+        partner: { type: string }
+        scope: { type: string, const: 'orders:read' }
+        restaurantId: { type: integer }
+        userId: { type: integer }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+
+    PartnerToken:
+      allOf:
+        - $ref: '#/components/schemas/PartnerAccess'
+        - type: object
+          required: [accessToken, tokenType]
+          properties:
+            accessToken: { type: string }
+            tokenType: { type: string, const: Bearer }
 
     Phone:
       type: string

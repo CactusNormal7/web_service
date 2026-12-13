@@ -665,6 +665,77 @@ test('aucune requête SQL du projet n\'insère autre chose que des morceaux écr
   assert.ok(checked > 5)
 })
 
+// --- Bloc 2, étape 10 : un jeton partenaire en lecture seule ---
+
+async function partnerToken(restaurantId = 1) {
+  const res = await client(adminToken)('/admin/partner-tokens', { method: 'POST', body: { partner: 'StatResto', restaurantId } })
+  assert.equal(res.status, 201)
+  return res.body
+}
+
+test('partenaire : lit les commandes de son restaurant, pas celles d\'un autre', async () => {
+  const { accessToken } = await partnerToken(1)
+  const api = client(accessToken)
+
+  const mine = await api('/restaurants/1/orders?limit=100')
+  assert.equal(mine.status, 200)
+  assert.ok(mine.body.data.length > 0)
+  assert.ok(mine.body.data.every(o => o.restaurantId === 1))
+  assert.ok((await api('/orders?limit=100')).body.data.every(o => o.restaurantId === 1))
+  assert.equal((await api(`/orders/${mine.body.data[0].id}`)).status, 200)
+
+  assertProblem(await api('/restaurants/2/orders'), 403)
+  const other = query('SELECT id FROM orders WHERE restaurant_id = 2 LIMIT 1')[0].id
+  assertProblem(await api(`/orders/${other}`), 404)
+})
+
+test('partenaire : créer, payer, ou toute autre route → 403, et rien ne change en base', async () => {
+  const order = (await createOrder(client())).body
+  const { accessToken } = await partnerToken(1)
+  const api = client(accessToken)
+  const counts = () => query('SELECT (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM payments) AS payments, (SELECT COUNT(*) FROM partner_tokens) AS tokens')
+  const before = counts()
+
+  assertProblem(await createOrder(api), 403)
+  assertProblem(await api(`/orders/${order.id}/payments`, { method: 'POST', headers: { 'Idempotency-Key': randomUUID() } }), 403)
+  for (const [route, rule] of Object.entries(ROUTE_RULES)) {
+    if (rule === 'public' || rule.includes('orders:read')) continue
+    const [method, path] = route.split(' ')
+    const res = await client(accessToken)(path.replace('/v1', '').replace(/:\w+/g, '1'), { method, ...(method !== 'GET' && { body: {} }) })
+    assertProblem(res, 403)
+  }
+  assert.deepEqual(counts(), before)
+})
+
+test('partenaire : un accès retiré est refusé tout de suite, les autres continuent', async () => {
+  const a = await partnerToken(1)
+  const b = await partnerToken(1)
+  assert.equal((await client(a.accessToken)('/restaurants/1/orders')).status, 200)
+
+  const admin = client(adminToken)
+  assert.equal((await admin(`/admin/partner-tokens/${a.id}`, { method: 'DELETE' })).status, 204)
+  assertProblem(await client(a.accessToken)('/restaurants/1/orders'), 401)
+  assert.equal((await client(b.accessToken)('/restaurants/1/orders')).status, 200)
+
+  const list = await admin('/admin/partner-tokens')
+  assert.ok(list.body.data.find(t => t.id === a.id).revokedAt)
+  assert.ok(!JSON.stringify(list.body).includes('eyJ'), 'la liste ne doit pas contenir de jeton')
+  assertProblem(await admin('/admin/partner-tokens/inconnu', { method: 'DELETE' }), 404)
+})
+
+test('partenaire : seul un admin émet un jeton, et modifier ses limites casse la signature', async () => {
+  const body = { partner: 'Pirate', restaurantId: 1 }
+  assertProblem(await client()('/admin/partner-tokens', { method: 'POST', body }), 403)
+  for (const bad of [{ partner: 'X' }, { partner: '', restaurantId: 1 }, { partner: 'X', restaurantId: 9999 }, { partner: 'X', restaurantId: '1' }]) {
+    assertProblem(await client(adminToken)('/admin/partner-tokens', { method: 'POST', body: bad }), 422)
+  }
+
+  const [header, payload, signature] = (await partnerToken(1)).accessToken.split('.')
+  const changed = { ...JSON.parse(Buffer.from(payload, 'base64url')), restaurantId: 2 }
+  const forged = [header, Buffer.from(JSON.stringify(changed)).toString('base64url'), signature].join('.')
+  assertProblem(await client(forged)('/restaurants/2/orders'), 401)
+})
+
 // À garder en dernier : il bloque les connexions depuis cette adresse IP.
 test('un mot de passe essayé sur beaucoup de comptes est bloqué par IP, même en changeant les en-têtes', async () => {
   const statuses = []

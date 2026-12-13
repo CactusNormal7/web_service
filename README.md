@@ -67,6 +67,9 @@ Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` :
 | GET | `/v1/admin/orders` | Admin : toutes les commandes |
 | POST | `/v1/admin/users` | Admin : créer un compte admin ou livreur |
 | PATCH | `/v1/admin/users/{id}` | Admin : promouvoir un compte (`{"role": "admin"}`) |
+| GET | `/v1/restaurants/{id}/orders` | Admin ou partenaire : les commandes d'un restaurant |
+| GET / POST | `/v1/admin/partner-tokens` | Admin : voir et donner les accès partenaires (`{"partner", "restaurantId"}`) |
+| DELETE | `/v1/admin/partner-tokens/{id}` | Admin : retirer un accès |
 | PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur (`id` de son compte) |
 
 Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Problem Details (RFC 9457). Détails dans `openapi.yaml`.
@@ -96,7 +99,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 43 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 47 tests avec `node --test`.
 
 ## Regénérer les preuves
 

@@ -176,3 +176,13 @@ Une ligne = une décision + son « parce que ».
 - **L'API refuse de démarrer si la clé est absente ou fait moins de 32 caractères**, parce qu'une clé par défaut finirait en production.
 - **`scripts/cherche-secrets.sh` cherche nos secrets dans tous les commits**, parce qu'un secret effacé reste lisible dans l'historique. S'il trouve quelque chose, on change le secret.
 - **Limite connue** : `preuves/bloc2/case_2/login.png` montre le mot de passe des comptes de démo locaux. Il n'ouvre aucun service en ligne, mais il ne doit jamais servir ailleurs.
+
+## Étape 10 — Un jeton partenaire en lecture seule
+- **Le jeton dit ce qu'il autorise : un droit (`scope: orders:read`) et une limite (`restaurantId`)**, parce qu'un partenaire ne doit recevoir que ce dont il a besoin. Il est signé, donc il ne peut pas changer de restaurant.
+- **Il n'a pas de rôle**, parce qu'un partenaire n'est pas un compte : son jeton ne peut pas passer pour celui d'un client.
+- **Le droit est vérifié dans le même tableau que les rôles (`routeRules.ts`)**, parce que le refus par défaut s'applique alors aussi aux partenaires : 403 sur toute route qui ne cite pas `orders:read`.
+- **La limite est dans la requête SQL (`access.ts`)**, comme pour les clients : 403 sur la liste d'un autre restaurant, 404 sur une de ses commandes.
+- **Chaque accès a sa fiche en base, relue à chaque requête**, parce qu'on peut alors retirer un seul partenaire, tout de suite, sans changer la clé qui signe tous les jetons.
+- **30 jours au lieu de 15 minutes**, parce qu'un partenaire n'a pas de mot de passe pour se reconnecter. C'est acceptable car l'accès est révocable et en lecture seule.
+- **Le jeton est montré une seule fois et n'est pas enregistré**, parce qu'une fuite de la base ne doit pas donner les accès des partenaires.
+- **Limite connue** : le partenaire voit le `userId` des commandes. C'est un simple numéro, mais des statistiques pourraient s'en passer.

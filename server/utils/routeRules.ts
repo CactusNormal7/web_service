@@ -1,6 +1,7 @@
-import type { Role } from './jwt'
+import type { Role, Scope } from './jwt'
 
-type Rule = 'public' | Role[]
+/** Les rôles des comptes, et le droit (« scope ») des jetons partenaires : sans lui dans la liste, un partenaire reçoit 403. */
+type Rule = 'public' | (Role | Scope)[]
 
 /**
  * Qui peut appeler quoi : la seule liste à tenir à jour.
@@ -12,12 +13,13 @@ export const ROUTE_RULES: Record<string, Rule> = {
 
   'GET /v1/users/:userId': ['client', 'livreur', 'admin'],
   'PATCH /v1/users/:userId': ['client', 'livreur', 'admin'],
-  'GET /v1/orders': ['client', 'livreur', 'admin'],
-  'GET /v1/orders/:orderId': ['client', 'livreur', 'admin'],
+  'GET /v1/orders': ['client', 'livreur', 'admin', 'orders:read'],
+  'GET /v1/orders/:orderId': ['client', 'livreur', 'admin', 'orders:read'],
   'PATCH /v1/orders/:orderId': ['livreur'],
   'GET /v1/orders/:orderId/payments': ['client', 'livreur', 'admin'],
   'POST /v1/orders/:orderId/payments': ['client'],
   'GET /v1/restaurants': ['client', 'livreur', 'admin'],
+  'GET /v1/restaurants/:restaurantId/orders': ['admin', 'orders:read'],
   'POST /v1/restaurants/:restaurantId/orders': ['client'],
 
   'GET /v1/drivers/:driverId/position': ['client', 'livreur', 'admin'],
@@ -26,6 +28,9 @@ export const ROUTE_RULES: Record<string, Rule> = {
   'GET /v1/admin/orders': ['admin'],
   'POST /v1/admin/users': ['admin'],
   'PATCH /v1/admin/users/:userId': ['admin'],
+  'GET /v1/admin/partner-tokens': ['admin'],
+  'POST /v1/admin/partner-tokens': ['admin'],
+  'DELETE /v1/admin/partner-tokens/:tokenId': ['admin'],
 }
 
 const COMPILED = Object.entries(ROUTE_RULES).map(([route, rule]) => ({

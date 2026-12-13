@@ -112,6 +112,19 @@ function migrate(db: DatabaseSync) {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
     CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id);
+    CREATE INDEX IF NOT EXISTS idx_orders_restaurant ON orders(restaurant_id);
+
+    -- Bloc 2, étape 10 : accès donnés aux partenaires, limités à un restaurant OU à un client. Le jeton n'est pas enregistré.
+    CREATE TABLE IF NOT EXISTS partner_tokens (
+      id            TEXT PRIMARY KEY,
+      partner       TEXT NOT NULL,
+      restaurant_id INTEGER REFERENCES restaurants(id),
+      user_id       INTEGER REFERENCES users(id),
+      created_at    TEXT NOT NULL,
+      expires_at    TEXT NOT NULL,
+      revoked_at    TEXT,
+      CHECK ((restaurant_id IS NULL) <> (user_id IS NULL))
+    );
   `)
 
   db.exec(`
