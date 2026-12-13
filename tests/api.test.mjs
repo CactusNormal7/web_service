@@ -8,25 +8,31 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { SignJWT, decodeJwt } from 'jose'
 
 const PORT = 3100 + Math.floor(Math.random() * 800)
 const BASE = `http://localhost:${PORT}/v1`
 const RATE_LIMIT_MAX = 30
 const DEMO_PASSWORD = `demo-${randomUUID()}`
+const JWT_SECRET = randomUUID() + randomUUID()
+let clientToken
 let server
 let dataDir
 
 before(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'miamzy-test-'))
   server = spawn(process.execPath, ['.output/server/index.mjs'], {
-    env: { ...process.env, PORT: String(PORT), DB_PATH: join(dataDir, 'db.sqlite'), RATE_LIMIT_MAX: String(RATE_LIMIT_MAX), DEMO_PASSWORD },
+    env: { ...process.env, PORT: String(PORT), DB_PATH: join(dataDir, 'db.sqlite'), RATE_LIMIT_MAX: String(RATE_LIMIT_MAX), DEMO_PASSWORD, JWT_SECRET, JWT_TTL_S: '900' },
     stdio: 'inherit',
   })
   for (let i = 0; i < 100; i++) {
     try {
       await fetch(`${BASE}/users/1`, { headers: { 'X-Api-Key': 'warmup' } })
+      clientToken = (await login('client1@miamzy.test')).body.accessToken
+      assert.ok(clientToken, 'connexion du compte de test impossible')
       return
-    } catch {
+    } catch (error) {
+      if (error instanceof assert.AssertionError) throw error
       await new Promise(r => setTimeout(r, 100))
     }
   }
@@ -38,19 +44,24 @@ after(() => {
   rmSync(dataDir, { recursive: true, force: true })
 })
 
-/** Chaque test a sa propre clé d'API, pour ne pas consommer la limite des autres. */
-function client() {
+/**
+ * Chaque test a sa propre clé d'API, pour ne pas consommer la limite des autres.
+ * Connecté en client1 par défaut ; `null` pour appeler sans jeton.
+ */
+function client(token = clientToken) {
   const apiKey = `test-${randomUUID()}`
   return async (path, { method = 'GET', body, headers = {} } = {}) => {
     const res = await fetch(`${BASE}${path}`, {
       method,
-      headers: { 'X-Api-Key': apiKey, ...(body !== undefined && { 'Content-Type': 'application/json' }), ...headers },
+      headers: { 'X-Api-Key': apiKey, ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }), ...headers },
       body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
     })
     const text = await res.text()
     return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null }
   }
 }
+
+const login = (email, password = DEMO_PASSWORD) => client(null)('/login', { method: 'POST', body: { email, password } })
 
 function assertProblem(res, status) {
   assert.equal(res.status, status)
@@ -228,7 +239,7 @@ const newUser = (extra = {}) => ({
 
 test('inscription avec "role": "admin" → le compte créé est client, en réponse comme en base', async () => {
   const input = newUser({ role: 'admin' })
-  const res = await client()('/users', { method: 'POST', body: input })
+  const res = await client(null)('/users', { method: 'POST', body: input })
   assert.equal(res.status, 201)
   assert.equal(res.headers.get('location'), `/v1/users/${res.body.id}`)
   assert.equal(res.body.role, 'client')
@@ -236,7 +247,7 @@ test('inscription avec "role": "admin" → le compte créé est client, en répo
 })
 
 test('le mot de passe est haché en Argon2id avec un sel, et absent de la réponse', async () => {
-  const api = client()
+  const api = client(null)
   const a = await api('/users', { method: 'POST', body: newUser() })
   const b = await api('/users', { method: 'POST', body: newUser() })
   assert.deepEqual(Object.keys(a.body).sort(), ['displayName', 'email', 'id', 'memberSince', 'role'])
@@ -253,11 +264,74 @@ test('le mot de passe est haché en Argon2id avec un sel, et absent de la répon
 })
 
 test('inscription refusée : e-mail déjà pris → 409, mot de passe trop court ou e-mail invalide → 422', async () => {
-  const api = client()
+  const api = client(null)
   const input = newUser()
   assert.equal((await api('/users', { method: 'POST', body: input })).status, 201)
   assertProblem(await api('/users', { method: 'POST', body: { ...input, email: input.email.toUpperCase() } }), 409)
   assertProblem(await api('/users', { method: 'POST', body: newUser({ password: 'court' }) }), 422)
   assertProblem(await api('/users', { method: 'POST', body: newUser({ email: 'pas-un-email' }) }), 422)
   assert.equal(query('SELECT COUNT(*) AS n FROM users WHERE email = ?', input.email)[0].n, 1)
+})
+
+// --- Bloc 2, étape 2 : connexion et jeton ---
+
+/** Fabrique un jeton signé avec la vraie clé, pour choisir sa date d'expiration. */
+const forge = (exp, secret = JWT_SECRET) =>
+  new SignJWT({ role: 'client' }).setProtectedHeader({ alg: 'HS256' }).setSubject('1').setExpirationTime(exp).sign(new TextEncoder().encode(secret))
+
+const now = () => Math.floor(Date.now() / 1000)
+
+test('connexion → 200 et un jeton de 15 minutes au plus, sans donnée personnelle', async () => {
+  const res = await login('ADMIN@miamzy.test')
+  assert.equal(res.status, 200)
+  assert.equal(res.body.tokenType, 'Bearer')
+  const payload = decodeJwt(res.body.accessToken)
+  assert.deepEqual(Object.keys(payload).sort(), ['exp', 'iat', 'role', 'sub'])
+  assert.equal(payload.role, 'admin')
+  assert.equal(payload.exp - payload.iat, res.body.expiresIn)
+  assert.ok(res.body.expiresIn <= 900)
+})
+
+test('mauvais identifiants → 401, même réponse que le compte existe ou non', async () => {
+  const wrongPassword = await login('client1@miamzy.test', 'mauvais-mot-de-passe')
+  const unknownAccount = await login('inconnu@miamzy.test', 'mauvais-mot-de-passe')
+  const seedAccount = await login('user1@example.com', 'mauvais-mot-de-passe')
+  assertProblem(wrongPassword, 401)
+  assert.deepEqual(unknownAccount.body, wrongPassword.body)
+  assert.deepEqual(seedAccount.body, wrongPassword.body)
+})
+
+test('toutes les routes du TP 1 → 401 sans jeton, et rien n\'est créé', async () => {
+  const api = client(null)
+  const count = () => query('SELECT (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM payments) AS payments')[0]
+  const before = count()
+  const order = { userId: 1, items: [{ dishId: 1, quantity: 1 }] }
+  const calls = [
+    ['/orders'],
+    ['/orders/1'],
+    ['/orders/1/payments'],
+    ['/users/1'],
+    ['/drivers/1/position'],
+    ['/restaurants/1/orders', { method: 'POST', body: order }],
+    ['/orders/1/payments', { method: 'POST', headers: { 'Idempotency-Key': randomUUID() } }],
+    ['/drivers/1/position', { method: 'PUT', body: { lat: 45, lng: 5 } }],
+  ]
+  for (const [path, options] of calls) assertProblem(await api(path, options), 401)
+  assert.deepEqual(count(), before)
+})
+
+test('une adresse écrite autrement ne contourne pas le contrôle du jeton', async () => {
+  for (const path of ['//v1/orders', '/v1//orders', '/v1/orders/', '/V1/orders', '/%761/orders', '/x/../v1/orders']) {
+    const res = await fetch(`http://localhost:${PORT}${path}`, { headers: { 'X-Api-Key': 'contournement' } })
+    const body = await res.text()
+    assert.ok(!body.includes('totalCents'), `${path} renvoie des commandes sans jeton`)
+  }
+})
+
+test('jeton expiré ou illisible → 401, jeton encore valable → 200', async () => {
+  assert.equal((await client(await forge(now() + 60))('/orders/1')).status, 200)
+  const expired = await client(await forge(now() - 1))('/orders/1')
+  assertProblem(expired, 401)
+  assert.equal(expired.headers.get('www-authenticate'), 'Bearer')
+  assertProblem(await client('pas-un-jeton')('/orders/1'), 401)
 })

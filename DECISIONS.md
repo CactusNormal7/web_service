@@ -96,3 +96,14 @@ Une ligne = une décision + son « parce que ».
 | Envoyer sa position | non | non | la sienne | non |
 | Voir un profil | non | le sien | le sien | tous |
 | Créer un admin, promouvoir un compte | non | non | non | oui |
+
+## Étape 2 — Une connexion qui rend un jeton
+- **Le jeton contient l'identifiant (`sub`), le rôle et les dates (`iat`, `exp`), rien d'autre**, parce que n'importe qui peut lire un JWT : pas d'e-mail, pas de téléphone, et surtout pas de mot de passe.
+- **Signature HS256**, parce que la même API signe et vérifie : une seule clé secrète suffit. RS256 servirait si d'autres services devaient vérifier nos jetons.
+- **Bibliothèque `jose` plutôt qu'une vérification écrite à la main**, parce qu'une petite erreur dans ce code ouvre toute l'API.
+- **Durée de vie de 15 minutes, jamais plus, réglable avec `JWT_TTL_S`**, parce qu'un jeton volé ne sert pas longtemps, et qu'on peut tester l'expiration sans attendre.
+- **Jeton expiré → 401, l'utilisateur se reconnecte**, parce que c'est le plus simple. On a écarté le jeton de renouvellement (refresh token), pas demandé ici.
+- **Même message 401 que le compte existe ou non, avec un hachage calculé dans les deux cas**, parce que sinon le message ou le temps de réponse dirait quels e-mails ont un compte.
+- **Contrôle dans un middleware, avec une liste courte de routes publiques (connexion et inscription)**, parce qu'une route ajoutée plus tard est fermée par défaut.
+- **Sans `JWT_SECRET` d'au moins 32 caractères, l'API refuse de démarrer**, parce qu'une clé par défaut serait connue de tous.
+- **Limite connue : le rôle est figé dans le jeton**, donc un changement de rôle prend effet au plus 15 minutes plus tard.

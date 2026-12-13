@@ -9,12 +9,19 @@ PORT=3456
 BASE="http://localhost:$PORT/v1"
 DATA_DIR="$(mktemp -d)"
 DB="$DATA_DIR/db.sqlite"
-OUT=preuves/bloc1
+OUT="${OUT:-preuves/bloc1}"
+export DEMO_PASSWORD="$(openssl rand -hex 16)" JWT_SECRET="$(openssl rand -hex 32)"
 
 PORT=$PORT DB_PATH="$DB" node .output/server/index.mjs >/dev/null 2>&1 &
 SERVER_PID=$!
 trap 'kill $SERVER_PID 2>/dev/null; rm -rf "$DATA_DIR"' EXIT
 until curl -s -o /dev/null "$BASE/users/1"; do sleep 0.2; done
+
+# Depuis le bloc 2, toutes les routes demandent un jeton.
+LOGIN="$(printf '{"email":"client1@miamzy.test","password":"%s"}' "$DEMO_PASSWORD")"
+export TOKEN="$(curl -s -X POST "$BASE/login" -H 'Content-Type: application/json' -d "$LOGIN" \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).accessToken))')"
+AUTH=(-H "Authorization: Bearer $TOKEN")
 
 # Affiche la commande puis la réponse brute (statut, en-têtes utiles, corps JSON indenté).
 call() {
@@ -22,9 +29,9 @@ call() {
   echo "### $title"
   echo
   echo '```console'
-  { printf '$ curl'; for a in "$@"; do if [[ "$a" =~ [[:space:]\{\[] ]]; then printf " '%s'" "$a"; else printf ' %s' "$a"; fi; done; echo; } | sed "s#http://localhost:$PORT#http://localhost:3000#g"
+  { printf '$ curl'; for a in "$@"; do if [[ "$a" =~ [[:space:]\{\[] ]]; then printf " '%s'" "$a"; else printf ' %s' "$a"; fi; done; printf " -H \"Authorization: Bearer \$TOKEN\""; echo; } | sed "s#http://localhost:$PORT#http://localhost:3000#g"
   local headers="$DATA_DIR/h" body="$DATA_DIR/b"
-  curl -s -D "$headers" -o "$body" "$@"
+  curl -s -D "$headers" -o "$body" "${AUTH[@]}" "$@"
   sed -n '1p' "$headers" | tr -d '\r'
   grep -iE '^(content-type|location|retry-after|idempotent-replayed|ratelimit-remaining):' "$headers" | tr -d '\r' || true
   echo
@@ -82,25 +89,25 @@ J='Content-Type: application/json'
   echo
   echo '```console'
   echo "\$ curl -s 'http://localhost:3000/v1/orders?limit=100000'   # résumé : nombre d'éléments reçus + page"
-  curl -s "$BASE/orders?limit=100000" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(JSON.stringify({nombre:r.data.length,page:r.page},null,2))})'
+  curl -s "${AUTH[@]}" "$BASE/orders?limit=100000" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(JSON.stringify({nombre:r.data.length,page:r.page},null,2))})'
   echo '```'
   echo
   echo "### Sans paramètre : 20 par défaut, puis page suivante avec le curseur"
   echo
   echo '```console'
-  FIRST="$(curl -s "$BASE/orders")"
+  FIRST="$(curl -s "${AUTH[@]}" "$BASE/orders")"
   CURSOR="$(echo "$FIRST" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).page.nextCursor))')"
   echo "\$ curl -s 'http://localhost:3000/v1/orders'   # résumé : nombre, ids reçus + page"
   echo "$FIRST" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(JSON.stringify({nombre:r.data.length,ids:r.data.map(o=>o.id).join(", "),page:r.page},null,2))})'
   echo "\$ curl -s 'http://localhost:3000/v1/orders?cursor=$CURSOR'   # résumé : nombre, ids reçus + page"
-  curl -s "$BASE/orders?cursor=$CURSOR" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(JSON.stringify({nombre:r.data.length,ids:r.data.map(o=>o.id).join(", "),page:r.page},null,2))})'
+  curl -s "${AUTH[@]}" "$BASE/orders?cursor=$CURSOR" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log(JSON.stringify({nombre:r.data.length,ids:r.data.map(o=>o.id).join(", "),page:r.page},null,2))})'
   echo '```'
   echo
 } > "$OUT/etape-3.md"
 
 # ---------------------------------------------------------------- Étape 4
-curl -s -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":9,"quantity":1}]}' >/dev/null   # commande 5002
-curl -s -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":10,"quantity":2}]}' >/dev/null  # commande 5003
+curl -s "${AUTH[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":9,"quantity":1}]}' >/dev/null   # commande 5002
+curl -s "${AUTH[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{"dishId":10,"quantity":2}]}' >/dev/null  # commande 5003
 {
   echo "# Étape 4 — Un paiement qu'on peut rejouer"
   echo
@@ -156,7 +163,7 @@ curl -s -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"userId":12,"items":[{
   echo
   call "Réponse quand la limite est dépassée : 429 + Retry-After" -H 'X-Api-Key: client-a' "$BASE/orders/1"
   call "Un deuxième client n'est pas bloqué" -H 'X-Api-Key: client-b' "$BASE/orders/1"
-  echo "Une requête refusée ne touche pas la base : le contrôle est dans \`server/middleware/rate-limit.ts\`, exécuté avant les routes."
+  echo "Une requête refusée ne touche pas la base : le contrôle est dans \`server/middleware/1.rate-limit.ts\`, exécuté avant les routes."
   echo "Fonctionnement avec 3 serveurs : voir DECISIONS.md (étape 6)."
   echo
 } > "$OUT/etape-6.md"

@@ -31,18 +31,24 @@ pnpm build && pnpm start
 Au premier démarrage, la base `.data/db.sqlite` est créée et remplie (25 restaurants, 200 utilisateurs, 5 000 commandes).
 Pour repartir de zéro : `rm -rf .data`.
 
-### Comptes de démo
+### Configuration et comptes de démo
+
+À faire avant le premier lancement : sans `JWT_SECRET` (32 caractères minimum), l'API refuse de démarrer.
 
 ```bash
-cp .env.example .env     # puis choisir une valeur pour DEMO_PASSWORD
+cp .env.example .env
+openssl rand -hex 32     # valeur à mettre dans JWT_SECRET
+                         # puis choisir une valeur pour DEMO_PASSWORD
 ```
 
 Au démarrage suivant, 4 comptes sont créés avec ce mot de passe : `client1@miamzy.test`, `client2@miamzy.test`, `livreur@miamzy.test` et `admin@miamzy.test`.
 Sans `DEMO_PASSWORD`, ils ne sont pas créés.
 
-Variables d'environnement (facultatives) : `DEMO_PASSWORD`, `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
+Variables d'environnement : `JWT_SECRET` (obligatoire), puis facultatives : `JWT_TTL_S` (900, maximum 900), `DEMO_PASSWORD`, `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
 
 ## Routes
+
+Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la connexion et l'inscription.
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -51,6 +57,7 @@ Variables d'environnement (facultatives) : `DEMO_PASSWORD`, `DB_PATH`, `PORT`, `
 | POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
 | POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
 | GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
+| POST | `/v1/login` | Se connecter → jeton de 15 minutes |
 | POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
 | GET | `/v1/users/{id}` | Profil public |
 | PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur |
@@ -60,11 +67,20 @@ Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Proble
 Exemple :
 
 ```bash
+# 1. Se connecter et copier accessToken
+curl -X POST http://localhost:3000/v1/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "client1@miamzy.test", "password": "<DEMO_PASSWORD>"}'
+export TOKEN=<accessToken>
+
+# 2. Appeler l'API avec le jeton
 curl -X POST http://localhost:3000/v1/restaurants/1/orders \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"userId": 1, "items": [{"dishId": 1, "quantity": 2}], "promoCode": "BIENVENUE10"}'
 
-curl -X POST http://localhost:3000/v1/orders/5001/payments -H 'Idempotency-Key: 3b7e9c1d-0001'
+curl -X POST http://localhost:3000/v1/orders/5001/payments \
+  -H "Authorization: Bearer $TOKEN" -H 'Idempotency-Key: 3b7e9c1d-0001'
 ```
 
 ## Lancer les tests
@@ -73,9 +89,11 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments -H 'Idempotency-Key: 
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 15 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 20 tests avec `node --test`.
 
 ## Regénérer les preuves
+
+Les deux derniers scripts lisent le jeton dans la variable `TOKEN`.
 
 ```bash
 pnpm build && scripts/preuves.sh       # preuves/bloc1/etape-1 à 7 + bonus

@@ -62,6 +62,6 @@ content-type: application/json
 }
 ```
 
-Une requête refusée ne touche pas la base : le contrôle est dans `server/middleware/rate-limit.ts`, exécuté avant les routes.
+Une requête refusée ne touche pas la base : le contrôle est dans `server/middleware/1.rate-limit.ts`, exécuté avant les routes.
 Fonctionnement avec 3 serveurs : voir DECISIONS.md (étape 6).
 

@@ -190,3 +190,48 @@ feat(tp2): ajoute les comptes, les rôles et l'inscription
 > ça devrait etre bon, maintenant donne moi l'url pour la connection ainsi que le body pour la requete
 
 **Changements effectués** : aucun, la route de connexion n'existe pas encore (étape 2). URL et corps prévus donnés en réponse.
+
+## Prompt 17 — 13/12/2026
+> commit + Ok pour tout 
+> + il y a des preuves a donné pour chaque cas de l'étape 2, j'ai placer la premiere capture dans le dossier bloc2, organise les dans des dossiers sous proofs/case_x/...
+>
+> creait les différents dossier vide
+
+**Changements effectués**
+- Commit de l'étape 1 (message sous le prompt 11).
+- `preuves/bloc2/case_1/` à `case_12/` : un dossier par étape de la partie 2. La capture de la table users et la preuve de l'étape 1 sont dans `case_1/`, les autres dossiers sont vides.
+- Étape 2 :
+  - `server/routes/v1/login.post.ts` : connexion `POST /v1/login`, rend un jeton de 15 minutes.
+  - `server/utils/jwt.ts` : signature et vérification du jeton (HS256, bibliothèque `jose`).
+  - `server/middleware/2.auth.ts` : jeton obligatoire sur toutes les routes, sauf connexion et inscription. `rate-limit.ts` devient `1.rate-limit.ts` pour passer avant.
+  - `server/plugins/check-secrets.ts` : l'API refuse de démarrer sans `JWT_SECRET` valable.
+  - `server/utils/password.ts` : vérification du mot de passe.
+  - `openapi.yaml` (1.4.0), `DECISIONS.md`, `README.md`, `.env.example` mis à jour. `JWT_SECRET` généré dans `.env` (ignoré par Git).
+  - `scripts/` : les scripts du TP 1 envoient maintenant un jeton.
+  - `tests/api.test.mjs` : 5 tests ajoutés, tests du TP 1 adaptés, 20 sur 20 passent.
+
+**Commit**
+```
+feat(tp2): ajoute la connexion et le jeton signé
+```
+
+## Prompt 18 — 13/12/2026
+> où est la capture que j'ai ajouté pour preuve du cas numéro 1 ? et où sont les dossier que j'ai demandé de créer ?
+
+**Changements effectués** : aucun, rappel de l'emplacement des preuves (`preuves/bloc2/case_N/`).
+
+## Prompt 19 — 13/12/2026
+> ok, est ce que le tp demande de le séparer du reste ? 
+>
+> car sinon pourquoi ne pas le placer sous tp/bloc_x/preuve ?
+
+**Changements effectués** : aucun, explication de l'emplacement des preuves.
+
+## Prompt 20 — 13/12/2026
+> ok, cest tout bon, commit et push ça
+
+**Changements effectués**
+- Commit de l'étape 2 avec les captures `no_token.png` et `expired.png`, puis push sur `origin/main`.
+- `login.png` laissée de côté : le mot de passe du compte admin de démo y est visible.
+
+**Commit** : celui du prompt 17.

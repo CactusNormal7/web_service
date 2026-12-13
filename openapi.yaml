@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -11,9 +11,11 @@ info:
     - **Identifiants** : entiers positifs.
     - **Erreurs** : format Problem Details (RFC 9457), `Content-Type: application/problem+json`, même forme partout.
     - **Rate limiting** : 100 requêtes / 60 s par client (`X-Api-Key` si présent, sinon IP). Au-delà : `429` + `Retry-After`.
-    - Inscription possible, pas encore de connexion : les routes ne demandent pas de jeton (bloc 2, étape 2).
+    - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.4.0** — connexion (bloc 2, étape 2) : nouvelle route `POST /login`. Toutes les autres routes, sauf l'inscription,
+      demandent maintenant un jeton. Rupture assumée pour les clients sans jeton : l'API ouvre au public.
     - **1.3.0** — inscription (bloc 2, étape 1) : nouvelle route `POST /users`. Ajout uniquement.
     - **1.2.0** — suivi du livreur (bonus étape 9) : nouvelles routes `/drivers/{driverId}/position`. Ajout uniquement.
     - **1.1.0** — codes promo. Ajouts uniquement (rien de renommé ni supprimé, `/v1` reste compatible) :
@@ -22,6 +24,9 @@ info:
     - **1.0.0** — première version.
 servers:
   - url: http://localhost:3000/v1
+
+security:
+  - bearerAuth: []
 
 paths:
   /orders:
@@ -44,6 +49,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OrderPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /orders/{orderId}:
@@ -60,6 +66,7 @@ paths:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /restaurants/{restaurantId}/orders:
@@ -89,6 +96,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /orders/{orderId}/payments:
@@ -116,6 +124,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
     get:
       summary: Lister les paiements d'une commande
@@ -135,12 +144,36 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Payment' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /login:
+    post:
+      summary: Se connecter
+      operationId: login
+      security: []
+      description: Même réponse 401 que le compte existe ou non.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Connexion réussie.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /users:
     post:
       summary: S'inscrire
       operationId: registerUser
+      security: []
       description: Crée toujours un compte `client`. Un champ `role` envoyé est ignoré. Le mot de passe n'est jamais renvoyé.
       requestBody:
         required: true
@@ -180,6 +213,7 @@ paths:
               schema: { $ref: '#/components/schemas/UserProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /drivers/{driverId}/position:
@@ -210,6 +244,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
     get:
       summary: Dernière position connue du livreur
@@ -223,9 +258,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DriverPosition' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton signé en HS256, valable 15 minutes au plus. Contient l'identifiant (`sub`), le rôle (`role`) et les dates (`iat`, `exp`).
+
   parameters:
     DriverId:
       name: driverId
@@ -311,6 +354,21 @@ components:
         status: { type: string, enum: [succeeded] }
         createdAt: { type: string, format: date-time }
 
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password, maxLength: 128, writeOnly: true }
+
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string, description: Jeton JWT à renvoyer dans l'en-tête Authorization }
+        tokenType: { type: string, const: Bearer }
+        expiresIn: { type: integer, maximum: 900, description: Durée de vie en secondes }
+
     NewUser:
       type: object
       required: [displayName, email, phone, address, password]
@@ -362,6 +420,11 @@ components:
         instance: { type: string, example: /v1/orders/999999 }
 
   responses:
+    Unauthorized:
+      description: Jeton absent, invalide ou expiré, ou identifiants incorrects.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     BadRequest:
       description: Requête mal formée (JSON illisible, paramètre invalide, en-tête manquant).
       content:

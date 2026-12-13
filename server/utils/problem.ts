@@ -10,6 +10,7 @@ export function problem(status: number, slug: string, title: string, detail: str
 
 export const notFound = (detail: string) => problem(404, 'not-found', 'Ressource introuvable', detail)
 export const badRequest = (detail: string) => problem(400, 'bad-request', 'Requête invalide', detail)
+export const unauthorized = (detail: string) => problem(401, 'unauthorized', 'Non authentifié', detail)
 export const unprocessable = (detail: string) => problem(422, 'validation-error', 'Requête refusée', detail)
 export const conflict = (detail: string) => problem(409, 'conflict', 'Conflit', detail)
 
