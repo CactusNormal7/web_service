@@ -7,6 +7,7 @@ API de livraison de repas (TP « Diagnostiquer, puis construire », partie 2).
 | `TP/` | Consignes, résumés de cours et études de cas, rangés par bloc (voir `TP/README.md`) |
 | `openapi.yaml` | Contrat de l'API (OpenAPI 3.1), écrit avant le code |
 | `DECISIONS.md` | Journal des décisions, étape par étape |
+| `REPONSES.md` | Réponses aux 10 études de cas du bloc 1 |
 | `REPONSES-BLOC2.md` | Réponses aux 9 études de cas du bloc 2 |
 | `PROMPTS.md` | Journal des prompts envoyés à l'IA, avec les changements effectués |
 | `preuves/bloc1/` | Preuves du TP 1 (étapes 1 à 8 + bonus) |
