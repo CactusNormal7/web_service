@@ -121,3 +121,14 @@ Une ligne = une décision + son « parce que ».
 - **Payer : seulement sa propre commande.** Un autre client reçoit 404. L'admin reçoit 403, parce qu'il voit déjà la commande : il n'y a rien à cacher.
 - **Le propriétaire est vérifié avant l'`Idempotency-Key`**, parce que sinon rejouer la clé d'un autre renverrait son paiement.
 - **Colonne `driver_id` ajoutée aux commandes**, parce qu'il faut savoir qui livre quoi. Pour l'instant, c'est le seed qui attribue 10 commandes au livreur de démo.
+
+## Étape 5 — Des routes réservées
+- **Un seul tableau « route → rôles autorisés » (`server/utils/routeRules.ts`), lu avant chaque requête**, parce qu'un contrôle écrit dans chaque route finit par être oublié.
+- **Une route absente du tableau répond 404, même si son fichier existe**, parce qu'un oubli doit fermer la route, pas l'ouvrir. Un test compare le tableau aux fichiers de routes.
+- **401 sans jeton valable, 403 si le rôle n'a pas le droit**, parce que ce sont deux problèmes différents : « qui êtes-vous ? » et « vous n'avez pas le droit ».
+- **`/v1/admin/…` réservé à l'admin** : voir toutes les commandes, créer un compte admin ou livreur, promouvoir un compte en admin.
+- **Commander et payer : clients seulement. Marquer livrée : seulement le livreur chargé de la commande**, parce que chaque rôle ne fait que son travail.
+- **Seule une commande payée peut être livrée (409 sinon)**, parce qu'on ne livre pas ce qui n'est pas payé.
+- **Date de livraison dans une colonne à part (`delivered_at`)**, parce que SQLite ne sait pas modifier la contrainte sur `status` sans recréer la table. L'API renvoie `status: delivered`.
+- **L'identifiant d'un livreur est maintenant celui de son compte** (avant : 20 livreurs simulés), parce qu'il faut savoir que c'est bien lui qui envoie sa position. Un client ne suit que le livreur de sa commande en cours.
+- **Limites connues** : un changement de rôle attend le prochain jeton (15 minutes au plus), et aucune route ne permet encore d'attribuer une livraison ni de retirer le rôle admin.

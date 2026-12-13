@@ -3,12 +3,13 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { SignJWT, decodeJwt } from 'jose'
+import { ROUTE_RULES } from '../server/utils/routeRules.ts'
 
 const PORT = 3100 + Math.floor(Math.random() * 800)
 const BASE = `http://localhost:${PORT}/v1`
@@ -18,6 +19,7 @@ const JWT_SECRET = randomUUID() + randomUUID()
 let clientToken
 let client2Token
 let driverToken
+let driver2Token
 let adminToken
 let server
 let dataDir
@@ -34,8 +36,9 @@ before(async () => {
       clientToken = (await login('client1@miamzy.test')).body.accessToken
       client2Token = (await login('client2@miamzy.test')).body.accessToken
       driverToken = (await login('livreur@miamzy.test')).body.accessToken
+      driver2Token = (await login('livreur2@miamzy.test')).body.accessToken
       adminToken = (await login('admin@miamzy.test')).body.accessToken
-      assert.ok(clientToken && client2Token && driverToken && adminToken, 'connexion des comptes de test impossible')
+      assert.ok(clientToken && client2Token && driverToken && driver2Token && adminToken, 'connexion des comptes de test impossible')
       return
     } catch (error) {
       if (error instanceof assert.AssertionError) throw error
@@ -209,16 +212,18 @@ test('code promo : remise appliquée une seule fois ; sans code, rien ne change'
 })
 
 test('bonus livreur : 20 positions d\'un coup → 429 pour lui seul, les autres livreurs passent', async () => {
-  const api = client()
-  const send = (driverId, lat) => api(`/drivers/${driverId}/position`, { method: 'PUT', body: { lat, lng: 5.9 } })
+  const [id1, id2] = [idOf(driverToken), idOf(driver2Token)]
+  const api = client(driverToken)
+  const send = lat => api(`/drivers/${id1}/position`, { method: 'PUT', body: { lat, lng: 5.9 } })
 
-  const flood = await Promise.all(Array.from({ length: 20 }, (_, i) => send(1, 45 + i / 1000)))
+  const flood = await Promise.all(Array.from({ length: 20 }, (_, i) => send(45 + i / 1000)))
   assert.ok(flood.some(r => r.status === 429))
-  assert.ok(flood.filter(r => r.status === 200).length <= 3)
+  const accepted = flood.filter(r => r.status === 200).length
+  assert.ok(accepted >= 1 && accepted <= 3)
 
-  const calm = await client()(`/drivers/2/position`, { method: 'PUT', body: { lat: 45.9, lng: 6.1 } })
+  const calm = await client(driver2Token)(`/drivers/${id2}/position`, { method: 'PUT', body: { lat: 45.9, lng: 6.1 } })
   assert.equal(calm.status, 200)
-  const read = await client()('/drivers/2/position')
+  const read = await client(adminToken)(`/drivers/${id2}/position`)
   assert.equal(read.body.lat, 45.9)
 })
 
@@ -266,7 +271,7 @@ test('le mot de passe est haché en Argon2id avec un sel, et absent de la répon
   assert.notEqual(hashA, hashB, 'deux mots de passe identiques doivent donner deux hachages différents')
 
   const roles = query("SELECT role, COUNT(*) AS n FROM users WHERE email LIKE '%@miamzy.test' GROUP BY role ORDER BY role")
-  assert.deepEqual(roles.map(r => [r.role, r.n]), [['admin', 1], ['client', 2], ['livreur', 1]])
+  assert.deepEqual(roles.map(r => [r.role, r.n]), [['admin', 1], ['client', 2], ['livreur', 2]])
 })
 
 test('inscription refusée : e-mail déjà pris → 409, mot de passe trop court ou e-mail invalide → 422', async () => {
@@ -424,4 +429,114 @@ test('le livreur ne voit que les commandes qu\'il livre, l\'admin les voit toute
   const admin = client(adminToken)
   assert.equal((await admin('/orders/1')).status, 200)
   assert.equal((await admin('/users/1')).status, 200)
+})
+
+// --- Bloc 2, étape 5 : des routes réservées ---
+
+const patch = (api, path, body) => api(path, { method: 'PATCH', body })
+
+/** Modifie directement la base du serveur de test : aucune route ne permet encore d'attribuer une livraison. */
+function assignDriver(orderId, driverId) {
+  const db = new DatabaseSync(join(dataDir, 'db.sqlite'))
+  try {
+    db.prepare('UPDATE orders SET driver_id = ? WHERE id = ?').run(driverId, orderId)
+  } finally {
+    db.close()
+  }
+}
+
+test('route admin : toutes les commandes pour l\'admin, 403 pour un client ou un livreur, 401 sans jeton', async () => {
+  const res = await client(adminToken)('/admin/orders?limit=100')
+  assert.equal(res.status, 200)
+  assert.ok(new Set(res.body.data.map(o => o.userId)).size > 10)
+
+  assertProblem(await client()('/admin/orders'), 403)
+  assertProblem(await client(driverToken)('/admin/orders'), 403)
+  assertProblem(await client(null)('/admin/orders'), 401)
+})
+
+test('refus par défaut : chaque fichier de route a sa règle, une route sans règle est fermée', async () => {
+  const files = readdirSync('server/routes/v1', { recursive: true }).filter(f => f.endsWith('.ts') && f !== '[...].ts')
+  const routes = files.map((file) => {
+    const [, path, method] = /^(.+)\.(get|post|put|patch|delete)\.ts$/.exec(file)
+    return `${method.toUpperCase()} /v1/${path.replace(/(^|\/)index$/, '').replace(/\[(\w+)\]/g, ':$1')}`
+  })
+  assert.deepEqual(routes.sort(), Object.keys(ROUTE_RULES).sort())
+
+  assertProblem(await client(adminToken)('/orders/1', { method: 'DELETE' }), 404)
+  assertProblem(await client(null)('/route-inconnue'), 401)
+})
+
+test('le livreur marque « livrée » une commande payée qui lui est attribuée, un client ou un admin non', async () => {
+  const owner = client()
+  const order = (await createOrder(owner)).body
+  const path = `/orders/${order.id}`
+  const delivered = { status: 'delivered' }
+  const driver = client(driverToken)
+
+  assertProblem(await patch(driver, path, delivered), 404)
+  assignDriver(order.id, idOf(driverToken))
+  assertProblem(await patch(driver, path, delivered), 409)
+  assert.equal((await payWith(owner, order.id)).status, 201)
+
+  assertProblem(await patch(owner, path, delivered), 403)
+  assertProblem(await patch(client(adminToken), path, delivered), 403)
+  assertProblem(await patch(client(driver2Token), path, delivered), 404)
+  assertProblem(await patch(driver, path, { status: 'annulée' }), 422)
+  assert.equal((await owner(path)).body.status, 'paid')
+
+  const done = await patch(driver, path, delivered)
+  assert.equal(done.status, 200)
+  assert.equal(done.body.status, 'delivered')
+  assert.equal((await owner(path)).body.status, 'delivered')
+  assert.equal((await patch(driver, path, delivered)).status, 200)
+  assertProblem(await payWith(owner, order.id), 409)
+})
+
+test('seul un client commande, et un livreur n\'envoie que sa propre position', async () => {
+  for (const token of [driverToken, adminToken]) assertProblem(await createOrder(client(token)), 403)
+
+  const position = { method: 'PUT', body: { lat: 45, lng: 5 } }
+  const path = `/drivers/${idOf(driver2Token)}/position`
+  assertProblem(await client()(path, position), 403)
+  assertProblem(await client(driverToken)(path, position), 403)
+})
+
+test('un client suit son livreur pendant la livraison, pas les autres livreurs', async () => {
+  const api = client(client2Token)
+  const path = `/drivers/${idOf(driver2Token)}/position`
+  assert.equal((await client(adminToken)(path)).status, 200)
+  assertProblem(await api(path), 404)
+
+  const order = (await createOrder(api)).body
+  await payWith(api, order.id)
+  assignDriver(order.id, idOf(driver2Token))
+  assert.equal((await api(path)).status, 200)
+
+  await patch(client(driver2Token), `/orders/${order.id}`, { status: 'delivered' })
+  assertProblem(await api(path), 404)
+})
+
+test('seul un admin crée un admin ou promeut un compte', async () => {
+  const admin = client(adminToken)
+  const post = (api, body) => api('/admin/users', { method: 'POST', body })
+  const input = newUser({ role: 'admin' })
+
+  assertProblem(await post(client(), input), 403)
+  assertProblem(await post(client(driverToken), input), 403)
+  assert.equal(query('SELECT COUNT(*) AS n FROM users WHERE email = ?', input.email)[0].n, 0)
+  const created = await post(admin, input)
+  assert.equal(created.status, 201)
+  assert.equal(created.body.role, 'admin')
+  assert.ok(!JSON.stringify(created.body).includes('argon'))
+  assertProblem(await post(admin, newUser({ role: 'client' })), 422)
+
+  const account = (await client(null)('/users', { method: 'POST', body: newUser() })).body
+  const path = `/admin/users/${account.id}`
+  assertProblem(await patch(client(), path, { role: 'admin' }), 403)
+  assert.equal(query('SELECT role FROM users WHERE id = ?', account.id)[0].role, 'client')
+  assert.equal((await patch(admin, path, { role: 'admin' })).body.role, 'admin')
+  assert.equal(query('SELECT role FROM users WHERE id = ?', account.id)[0].role, 'admin')
+  assertProblem(await patch(admin, '/admin/users/999999', { role: 'admin' }), 404)
+  assertProblem(await patch(admin, path, { role: 'chef' }), 422)
 })

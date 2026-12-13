@@ -1,12 +1,11 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { AuthUser } from './jwt'
 import { FixedWindowLimiter } from './rateLimit'
 
 const envInt = (name: string, fallback: number) => {
   const v = Number(process.env[name])
   return Number.isInteger(v) && v > 0 ? v : fallback
 }
-
-/** 20 livreurs simulés (identifiants 1 à 20). En vrai : table `drivers` chargée en cache. */
-export const DRIVER_COUNT = 20
 
 /**
  * Limite par livreur : 3 positions / 5 s (une position toutes les 5 s + marge pour un réseau qui hoquette).
@@ -28,8 +27,9 @@ export interface DriverPosition {
  */
 export const positions = new Map<number, DriverPosition>()
 
-export function driverIdParam(event: Parameters<typeof idParam>[0]) {
-  const id = idParam(event, 'driverId')
-  if (id > DRIVER_COUNT) throw notFound(`Le livreur ${id} n'existe pas.`)
-  return id
+/** Qui peut suivre un livreur : l'admin, le livreur lui-même, et le client dont il livre une commande en ce moment. */
+export function canSeeDriver(db: DatabaseSync, user: AuthUser, driverId: number): boolean {
+  if (user.role === 'admin') return true
+  if (user.role === 'livreur') return user.id === driverId
+  return !!db.prepare('SELECT 1 FROM orders WHERE user_id = ? AND driver_id = ? AND delivered_at IS NULL LIMIT 1').get(user.id, driverId)
 }

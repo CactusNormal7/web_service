@@ -182,7 +182,7 @@ curl -s "${AUTH_CLIENT[@]}" -X POST "$BASE/restaurants/2/orders" -H "$J" -d '{"u
   echo "Deux livreurs simulés pendant 10 s (\`scripts/drivers-demo.mjs\`) : limite par livreur de 3 positions / 5 s."
   echo
   echo '```console'
-  echo '$ node scripts/drivers-demo.mjs http://localhost:3000/v1'
+  echo '$ node --env-file=.env scripts/drivers-demo.mjs http://localhost:3000/v1'
   node scripts/drivers-demo.mjs "$BASE"
   echo '```'
   echo

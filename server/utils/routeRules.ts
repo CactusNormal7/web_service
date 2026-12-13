@@ -1,0 +1,37 @@
+import type { Role } from './jwt'
+
+type Rule = 'public' | Role[]
+
+/**
+ * Qui peut appeler quoi : la seule liste à tenir à jour.
+ * Une route absente est refusée, même si son fichier existe : un oubli ferme la route au lieu de l'ouvrir.
+ */
+export const ROUTE_RULES: Record<string, Rule> = {
+  'POST /v1/login': 'public',
+  'POST /v1/users': 'public',
+
+  'GET /v1/users/:userId': ['client', 'livreur', 'admin'],
+  'GET /v1/orders': ['client', 'livreur', 'admin'],
+  'GET /v1/orders/:orderId': ['client', 'livreur', 'admin'],
+  'PATCH /v1/orders/:orderId': ['livreur'],
+  'GET /v1/orders/:orderId/payments': ['client', 'livreur', 'admin'],
+  'POST /v1/orders/:orderId/payments': ['client'],
+  'POST /v1/restaurants/:restaurantId/orders': ['client'],
+
+  'GET /v1/drivers/:driverId/position': ['client', 'livreur', 'admin'],
+  'PUT /v1/drivers/:driverId/position': ['livreur'],
+
+  'GET /v1/admin/orders': ['admin'],
+  'POST /v1/admin/users': ['admin'],
+  'PATCH /v1/admin/users/:userId': ['admin'],
+}
+
+const COMPILED = Object.entries(ROUTE_RULES).map(([route, rule]) => ({
+  pattern: new RegExp(`^${route.replace(/:\w+/g, '[^/]+')}$`),
+  rule,
+}))
+
+/** Règle d'une requête, ou undefined si aucune route déclarée ne correspond. */
+export function findRule(method: string, path: string): Rule | undefined {
+  return COMPILED.find(({ pattern }) => pattern.test(`${method} ${path}`))?.rule
+}

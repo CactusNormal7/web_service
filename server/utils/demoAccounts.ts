@@ -5,6 +5,7 @@ const ACCOUNTS = [
   { email: 'client1@miamzy.test', name: 'Client Un', role: 'client' },
   { email: 'client2@miamzy.test', name: 'Client Deux', role: 'client' },
   { email: 'livreur@miamzy.test', name: 'Livreur Démo', role: 'livreur' },
+  { email: 'livreur2@miamzy.test', name: 'Livreur Deux', role: 'livreur' },
   { email: 'admin@miamzy.test', name: 'Admin Démo', role: 'admin' },
 ]
 

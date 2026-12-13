@@ -104,6 +104,11 @@ function migrate(db: DatabaseSync) {
   if (!columns.includes('driver_id')) {
     db.exec('ALTER TABLE orders ADD COLUMN driver_id INTEGER REFERENCES users(id)')
   }
+
+  // Bloc 2, étape 5 : date de livraison. Une colonne à part, car SQLite ne sait pas modifier la contrainte CHECK de « status ».
+  if (!columns.includes('delivered_at')) {
+    db.exec('ALTER TABLE orders ADD COLUMN delivered_at TEXT')
+  }
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
     CREATE INDEX IF NOT EXISTS idx_orders_driver ON orders(driver_id);

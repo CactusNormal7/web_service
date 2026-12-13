@@ -3,7 +3,8 @@
  * PUT car on remplace la position courante : renvoyer deux fois la même position ne change rien.
  */
 export default defineEventHandler(async (event) => {
-  const driverId = driverIdParam(event)
+  const driverId = idParam(event, 'driverId')
+  if (driverId !== currentUser(event).id) throw forbidden('Un livreur ne peut envoyer que sa propre position.')
 
   // Limite propre au livreur, vérifiée avant de lire le corps.
   const { allowed, retryAfter } = driverLimiter.hit(`driver:${driverId}`)

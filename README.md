@@ -41,7 +41,7 @@ openssl rand -hex 32     # valeur à mettre dans JWT_SECRET
                          # puis choisir une valeur pour DEMO_PASSWORD
 ```
 
-Au démarrage suivant, 4 comptes sont créés avec ce mot de passe : `client1@miamzy.test`, `client2@miamzy.test`, `livreur@miamzy.test` et `admin@miamzy.test`.
+Au démarrage suivant, 5 comptes sont créés avec ce mot de passe : `client1@miamzy.test`, `client2@miamzy.test`, `livreur@miamzy.test`, `livreur2@miamzy.test` et `admin@miamzy.test`.
 Sans `DEMO_PASSWORD`, ils ne sont pas créés.
 
 Variables d'environnement : `JWT_SECRET` (obligatoire), puis facultatives : `JWT_TTL_S` (900, maximum 900), `DEMO_PASSWORD`, `DB_PATH`, `PORT`, `RATE_LIMIT_MAX` (100), `RATE_LIMIT_WINDOW_S` (60), `DRIVER_RATE_MAX` (3), `DRIVER_RATE_WINDOW_S` (5).
@@ -49,6 +49,7 @@ Variables d'environnement : `JWT_SECRET` (obligatoire), puis facultatives : `JWT
 ## Routes
 
 Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la connexion et l'inscription.
+Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` : une route absente de cette liste est fermée.
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -60,7 +61,11 @@ Toutes les routes demandent l'en-tête `Authorization: Bearer <jeton>`, sauf la 
 | POST | `/v1/login` | Se connecter → jeton de 15 minutes |
 | POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
 | GET | `/v1/users/{id}` | Son profil (admin : tous) |
-| PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur |
+| PATCH | `/v1/orders/{id}` | Livreur : marquer livrée (`{"status": "delivered"}`) |
+| GET | `/v1/admin/orders` | Admin : toutes les commandes |
+| POST | `/v1/admin/users` | Admin : créer un compte admin ou livreur |
+| PATCH | `/v1/admin/users/{id}` | Admin : promouvoir un compte (`{"role": "admin"}`) |
+| PUT / GET | `/v1/drivers/{id}/position` | Bonus : position du livreur (`id` de son compte) |
 
 Prix en centimes d'euro (`totalCents`), dates en ISO 8601 UTC, erreurs en Problem Details (RFC 9457). Détails dans `openapi.yaml`.
 
@@ -89,14 +94,14 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 26 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 32 tests avec `node --test`.
 
 ## Regénérer les preuves
 
-Les deux derniers scripts lisent le jeton dans la variable `TOKEN`.
+`rate-limit-loop.sh` lit le jeton dans la variable `TOKEN`.
 
 ```bash
 pnpm build && scripts/preuves.sh       # preuves/bloc1/etape-1 à 7 + bonus
 scripts/rate-limit-loop.sh             # boucle de 200 requêtes (API lancée sur :3000)
-node scripts/drivers-demo.mjs          # démo des 2 livreurs (API lancée sur :3000)
+node --env-file=.env scripts/drivers-demo.mjs  # démo des 2 livreurs (API lancée sur :3000)
 ```

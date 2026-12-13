@@ -10,6 +10,7 @@ export interface OrderRow {
   discount_cents: number
   promo_code: string | null
   created_at: string
+  delivered_at: string | null
 }
 
 interface ItemRow {
@@ -20,7 +21,7 @@ interface ItemRow {
   quantity: number
 }
 
-export const ORDER_COLUMNS = 'id, user_id, restaurant_id, status, total_cents, subtotal_cents, discount_cents, promo_code, created_at'
+export const ORDER_COLUMNS = 'id, user_id, restaurant_id, status, total_cents, subtotal_cents, discount_cents, promo_code, created_at, delivered_at'
 
 /** Transforme des lignes SQL en réponses JSON (liste blanche des champs exposés). */
 export function toOrderDtos(db: DatabaseSync, rows: OrderRow[]) {
@@ -36,7 +37,7 @@ export function toOrderDtos(db: DatabaseSync, rows: OrderRow[]) {
     id: row.id,
     restaurantId: row.restaurant_id,
     userId: row.user_id,
-    status: row.status,
+    status: row.delivered_at ? 'delivered' as const : row.status,
     items: items
       .filter(i => i.order_id === row.id)
       .map(i => ({ dishId: i.dish_id, name: i.name, unitPriceCents: i.unit_price_cents, quantity: i.quantity })),

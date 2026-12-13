@@ -288,3 +288,41 @@ feat(tp2): limite chaque client à ses commandes
 **Changements effectués** : commit de l'étape 4, avec les captures `client1.png` et `client2.png` ajoutées à `preuves/bloc2/case_4/preuve.md`.
 
 **Commit** : celui du prompt 24.
+
+## Prompt 26 — 13/12/2026
+> push l'étape 4 puis fait l'étape 5: 
+> - oui
+> - oui
+
+**Changements effectués**
+- Push de l'étape 4 sur `origin/main`.
+- Étape 5 :
+  - `server/utils/routeRules.ts` : tableau « route → rôles autorisés ». `server/middleware/2.auth.ts` l'applique avant chaque requête, une route absente est fermée.
+  - Nouvelles routes : `GET /v1/admin/orders`, `POST /v1/admin/users`, `PATCH /v1/admin/users/{id}` et `PATCH /v1/orders/{id}` (marquer livrée).
+  - `server/utils/db.ts` : colonne `delivered_at`. `demoAccounts.ts` : second livreur de démo.
+  - Positions : un livreur n'envoie que la sienne, un client ne suit que le livreur de sa commande en cours.
+  - `server/utils/accounts.ts` et `listOrders.ts` : code partagé entre les routes publiques et admin.
+  - `openapi.yaml` (1.6.0), `DECISIONS.md`, `README.md` et `scripts/` mis à jour.
+  - `tests/api.test.mjs` : 6 tests ajoutés, 32 sur 32 passent.
+
+**Commit**
+```
+feat(tp2): réserve les routes selon le rôle
+```
+
+## Prompt 27 — 13/12/2026
+> ensuite, fait les differentes capture et place les
+
+**Changements effectués**
+- `preuves/bloc2/case_5/` : `admin.png`, `client.png`, `sans_jeton.png`, `livraison.png` et `preuve.md`. Images générées à partir de vraies requêtes `curl`.
+
+**Commit** : avec l'étape 5.
+
+## Prompt 28 — 13/12/2026
+> oui
+
+(Accord pour commiter et pousser l'étape 5.)
+
+**Changements effectués** : commit de l'étape 5, puis push sur `origin/main`.
+
+**Commit** : celui du prompt 26.

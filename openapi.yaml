@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,8 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.6.0** — routes réservées (bloc 2, étape 5) : routes `/admin/…`, `PATCH /orders/{orderId}`, statut `delivered`.
+      Chaque route a une liste de rôles autorisés, `403` sinon. L'identifiant d'un livreur est celui de son compte.
     - **1.5.0** — chacun ses commandes (bloc 2, étape 4) : commandes et profils limités à ce que l'utilisateur peut voir, `404` sinon.
       `userId` n'est plus nécessaire à la création d'une commande : il est ignoré, le client est celui du jeton.
     - **1.4.0** — connexion (bloc 2, étape 2) : nouvelle route `POST /login`. Toutes les autres routes, sauf l'inscription,
@@ -73,6 +75,116 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+    patch:
+      summary: Marquer une commande livrée (livreur)
+      operationId: deliverOrder
+      description: Réservé au livreur chargé de la commande. Rejouer la demande ne change rien.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, const: delivered }
+      responses:
+        '200':
+          description: La commande, au statut `delivered`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /admin/orders:
+    get:
+      summary: Lister toutes les commandes de tous les clients (admin)
+      operationId: adminListOrders
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, default: 20, maximum: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Une page de commandes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /admin/users:
+    post:
+      summary: Créer un compte admin ou livreur (admin)
+      operationId: adminCreateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/NewUser'
+                - type: object
+                  required: [role]
+                  properties:
+                    role: { type: string, enum: [admin, livreur] }
+      responses:
+        '201':
+          description: Compte créé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /admin/users/{userId}:
+    patch:
+      summary: Promouvoir un compte en admin (admin)
+      operationId: adminPromoteUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, const: admin }
+      responses:
+        '200':
+          description: Le compte, maintenant admin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /restaurants/{restaurantId}/orders:
     post:
       summary: Créer une commande dans un restaurant
@@ -98,6 +210,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -108,7 +221,7 @@ paths:
       summary: Payer une commande (idempotent avec Idempotency-Key)
       operationId: payOrder
       description: |
-        Seul le client qui a passé la commande peut la payer : `404` si elle n'est pas visible, `403` pour l'admin et le livreur.
+        Seul le client qui a passé la commande peut la payer : `404` pour un autre client, `403` pour l'admin et le livreur.
         Le montant est calculé par le serveur (total de la commande), le client ne l'envoie pas.
         L'en-tête `Idempotency-Key` est **obligatoire** : rejouer la même clé renvoie exactement la même
         réponse sans créer de second paiement (en-tête `Idempotent-Replayed: true`).
@@ -227,6 +340,7 @@ paths:
       summary: Le livreur envoie sa position (toutes les 5 s)
       operationId: putDriverPosition
       description: |
+        Réservé au livreur, pour sa propre position (`403` sinon).
         Remplace la position courante (PUT, idempotent). Limite propre à chaque livreur :
         3 positions / 5 s. Au-delà : 429 pour ce livreur seulement, les autres ne sont pas ralentis.
       parameters:
@@ -248,6 +362,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DriverPosition' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -255,6 +370,7 @@ paths:
     get:
       summary: Dernière position connue du livreur
       operationId: getDriverPosition
+      description: Visible par l'admin, le livreur lui-même et le client dont il livre une commande en ce moment. `404` sinon.
       parameters:
         - $ref: '#/components/parameters/DriverId'
       responses:
@@ -280,7 +396,8 @@ components:
       name: driverId
       in: path
       required: true
-      schema: { type: integer, minimum: 1, maximum: 20 }
+      description: Identifiant du compte du livreur.
+      schema: { type: integer, minimum: 1 }
     OrderId:
       name: orderId
       in: path
@@ -304,7 +421,7 @@ components:
         id: { type: integer }
         restaurantId: { type: integer }
         userId: { type: integer }
-        status: { type: string, enum: [pending, paid] }
+        status: { type: string, enum: [pending, paid, delivered], description: "`delivered` ajouté en 1.6.0" }
         items:
           type: array
           items: { $ref: '#/components/schemas/OrderItem' }

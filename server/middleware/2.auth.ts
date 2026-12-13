@@ -6,15 +6,17 @@ declare module 'h3' {
   }
 }
 
-/** Les seules routes ouvertes sans jeton. Tout le reste de /v1 est fermé par défaut. */
-const PUBLIC_ROUTES = ['POST /v1/login', 'POST /v1/users']
-
-/** S'exécute après le compteur (1.rate-limit) et avant toutes les routes. */
+/**
+ * Contrôle d'accès, après le compteur (1.rate-limit) et avant toutes les routes :
+ * 401 si on ne sait pas qui appelle, 403 si son rôle n'a pas le droit. Les règles sont dans utils/routeRules.ts.
+ */
 export default defineEventHandler(async (event) => {
-  // « //v1/orders » ne doit pas contourner le contrôle.
-  const path = event.path.split('?')[0]!.replace(/\/+/g, '/')
-  if (!path.startsWith('/v1/')) return
-  if (PUBLIC_ROUTES.includes(`${event.method} ${path}`)) return
+  // « //v1/orders » ou « /v1/orders/ » ne doivent pas contourner le contrôle.
+  const path = event.path.split('?')[0]!.replace(/\/+/g, '/').replace(/(.)\/$/, '$1')
+  if (path !== '/v1' && !path.startsWith('/v1/')) return
+
+  const rule = findRule(event.method, path)
+  if (rule === 'public') return
 
   const token = /^Bearer ([^\s]+)$/i.exec(getHeader(event, 'authorization') ?? '')?.[1]
   const user = token ? await verifyToken(token) : null
@@ -22,5 +24,8 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, 'WWW-Authenticate', 'Bearer')
     throw unauthorized(token ? 'Le jeton est invalide ou expiré, reconnectez-vous.' : 'Un jeton est nécessaire : connectez-vous avec POST /v1/login.')
   }
+
+  if (!rule) throw notFound(`Aucune route ne correspond à ${event.method} ${path}.`)
+  if (!rule.includes(user.role)) throw forbidden(`Cette action est réservée au rôle : ${rule.join(', ')}.`)
   event.context.user = user
 })
