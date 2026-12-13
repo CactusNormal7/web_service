@@ -353,3 +353,31 @@ feat(tp2): bloque la connexion après 5 échecs
 **Changements effectués** : commit de l'étape 6, puis push sur `origin/main`.
 
 **Commit** : celui du prompt 29.
+
+## Prompt 31 — 13/12/2026
+> y
+
+(Accord pour coder l'étape 7 avec les choix proposés, captures comprises.)
+
+**Changements effectués**
+- Étape 7 :
+  - `server/routes/v1/users/[userId].patch.ts` : modifier son propre profil (`displayName`, `phone`, `address`), un `role` envoyé est ignoré.
+  - `server/utils/accounts.ts` : le téléphone doit être un numéro, à l'inscription aussi.
+  - `server/utils/routeRules.ts` : règle de la nouvelle route.
+  - `openapi.yaml` (1.7.0), `README.md` et `DECISIONS.md` (tableau des champs et valeurs par route) mis à jour.
+  - `tests/api.test.mjs` : 4 tests ajoutés, 40 sur 40 passent.
+- `preuves/bloc2/case_7/` : les 4 requêtes en image et `preuve.md`. Images générées à partir de vraies requêtes `curl`.
+
+**Commit**
+```
+feat(tp2): vérifie les champs et les valeurs reçus
+```
+
+## Prompt 32 — 13/12/2026
+> y
+
+(Accord pour commiter et pousser l'étape 7.)
+
+**Changements effectués** : commit de l'étape 7, puis push sur `origin/main`.
+
+**Commit** : celui du prompt 31.

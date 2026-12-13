@@ -61,6 +61,7 @@ Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` :
 | POST | `/v1/login` | Se connecter → jeton de 15 minutes (bloqué 15 minutes après 5 échecs) |
 | POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
 | GET | `/v1/users/{id}` | Son profil (admin : tous) |
+| PATCH | `/v1/users/{id}` | Modifier son profil (`displayName`, `phone`, `address`) |
 | PATCH | `/v1/orders/{id}` | Livreur : marquer livrée (`{"status": "delivered"}`) |
 | GET | `/v1/admin/orders` | Admin : toutes les commandes |
 | POST | `/v1/admin/users` | Admin : créer un compte admin ou livreur |
@@ -94,7 +95,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 36 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 40 tests avec `node --test`.
 
 ## Regénérer les preuves
 

@@ -582,6 +582,49 @@ test('le blocage se termine après le délai, et une connexion réussie remet le
   assert.equal(guard.failures('a'), 0)
 })
 
+// --- Bloc 2, étape 7 : des champs et des valeurs vérifiés ---
+
+test('modifier son profil avec "role": "admin" → le rôle ne change pas, les champs prévus oui', async () => {
+  const id = idOf(clientToken)
+  const before = query('SELECT * FROM users WHERE id = ?', id)[0]
+  const res = await patch(client(), `/users/${id}`, { phone: '+33 6 99 88 77 66', role: 'admin', email: 'pirate@example.com', password_hash: 'x', id: 1 })
+  assert.equal(res.status, 200)
+  assert.equal(res.body.role, 'client')
+  assert.deepEqual({ ...query('SELECT * FROM users WHERE id = ?', id)[0] }, { ...before, phone: '+33 6 99 88 77 66' })
+})
+
+test('profil : celui d\'un autre → 404, valeur interdite ou aucun champ modifiable → 422', async () => {
+  const id = idOf(clientToken)
+  const before = query('SELECT * FROM users WHERE id = ?', id)[0]
+  for (const token of [client2Token, adminToken]) assertProblem(await patch(client(token), `/users/${id}`, { displayName: 'Pirate' }), 404)
+  const api = client()
+  for (const body of [{ role: 'admin' }, {}, { phone: 'azerty' }, { phone: null }, { displayName: '' }, { address: 'a'.repeat(201) }, []]) {
+    assertProblem(await patch(api, `/users/${id}`, body), 422)
+  }
+  assertProblem(await client(null)('/users', { method: 'POST', body: newUser({ phone: 'pas un numéro' }) }), 422)
+  assert.deepEqual(query('SELECT * FROM users WHERE id = ?', id)[0], before)
+})
+
+test('commande : quantité négative, nulle, décimale ou en texte → 422, et rien n\'est créé', async () => {
+  const api = client()
+  const count = () => query('SELECT COUNT(*) AS n FROM orders')[0].n
+  const before = count()
+  for (const quantity of [-3, 0, 1.5, '2', 51]) assertProblem(await createOrder(api, { items: [{ dishId: 1, quantity }] }), 422)
+  assert.equal(count(), before)
+})
+
+test('commande avec son propre prix → prix, total et statut envoyés ignorés', async () => {
+  const api = client()
+  const normal = (await createOrder(api)).body
+  const cheat = await createOrder(api, {
+    items: [{ dishId: 1, quantity: 2, unitPriceCents: 1, price: 0 }], totalCents: 1, discountCents: 9999, status: 'paid',
+  })
+  assert.equal(cheat.status, 201)
+  assert.equal(cheat.body.totalCents, normal.totalCents)
+  assert.equal(cheat.body.discountCents, 0)
+  assert.equal(cheat.body.status, 'pending')
+})
+
 // À garder en dernier : il bloque les connexions depuis cette adresse IP.
 test('un mot de passe essayé sur beaucoup de comptes est bloqué par IP, même en changeant les en-têtes', async () => {
   const statuses = []

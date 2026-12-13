@@ -11,6 +11,7 @@ export const ROUTE_RULES: Record<string, Rule> = {
   'POST /v1/users': 'public',
 
   'GET /v1/users/:userId': ['client', 'livreur', 'admin'],
+  'PATCH /v1/users/:userId': ['client', 'livreur', 'admin'],
   'GET /v1/orders': ['client', 'livreur', 'admin'],
   'GET /v1/orders/:orderId': ['client', 'livreur', 'admin'],
   'PATCH /v1/orders/:orderId': ['livreur'],

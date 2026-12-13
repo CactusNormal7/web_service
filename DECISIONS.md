@@ -142,3 +142,22 @@ Une ligne = une décision + son « parce que ».
 - **L'essai est compté avant de vérifier le mot de passe**, parce que sinon 100 requêtes envoyées en même temps passeraient toutes.
 - **Les échecs sont écrits dans les journaux (e-mail, IP, nombre d'échecs), jamais le mot de passe essayé**, parce qu'il est souvent presque le bon.
 - **Limites connues** : quelqu'un peut bloquer exprès le compte d'un autre pendant 15 minutes. Les compteurs sont en mémoire : ils repartent à zéro au redémarrage, et il faudrait Redis avec plusieurs serveurs. Derrière un proxy, il faudrait lire l'IP qu'il transmet.
+
+## Étape 7 — Des champs et des valeurs vérifiés
+
+| Route | Champs acceptés | Valeurs permises | Décidé par le serveur |
+|---|---|---|---|
+| `POST /v1/users` | `displayName`, `email`, `phone`, `address`, `password` | texte non vide et limité, e-mail et téléphone valides, mot de passe de 12 à 128 caractères | `id`, `role` (`client`), hachage, date |
+| `PATCH /v1/users/{id}` | `displayName`, `phone`, `address` | les mêmes | `role`, `id`, date |
+| `POST /v1/login` | `email`, `password` | texte non vide | contenu du jeton |
+| `POST /v1/restaurants/{id}/orders` | `items` (`dishId`, `quantity`), `promoCode` | 1 à 50 lignes, quantité de 1 à 50, plat du restaurant, code actif | prix, remise, total, `status`, client, date |
+| `POST /v1/orders/{id}/payments` | aucun (en-tête `Idempotency-Key`) | 8 à 255 caractères | montant, `status`, date |
+| `PATCH /v1/orders/{id}` | `status` | `delivered` seulement | livreur, date de livraison |
+| `PUT /v1/drivers/{id}/position` | `lat`, `lng` | -90 à 90, -180 à 180 | livreur, date |
+| `POST /v1/admin/users` | ceux de l'inscription, et `role` | `admin` ou `livreur` | `id`, hachage, date |
+| `PATCH /v1/admin/users/{id}` | `role` | `admin` seulement | le reste |
+
+- **Chaque route lit seulement les champs prévus, un par un**, jamais le corps entier, parce qu'un `{ ...body }` enregistrerait aussi `role` ou `prix`.
+- **Un champ non prévu est ignoré, une valeur interdite est refusée (422)**, parce qu'ignorer un champ en trop ne casse pas les anciennes applis, alors qu'une mauvaise valeur est une erreur à corriger.
+- **Un profil ne peut être modifié que par son propriétaire, même l'admin reçoit 404**, parce que l'admin « voit tout » mais ne change pas les données des autres.
+- **L'e-mail et le mot de passe ne se modifient pas ici**, parce qu'ils servent à se connecter : il faudrait redemander le mot de passe actuel.

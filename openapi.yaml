@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.6.1
+  version: 1.7.0
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,7 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.7.0** — champs vérifiés (bloc 2, étape 7) : nouvelle route `PATCH /users/{userId}`. `phone` doit maintenant être un numéro.
     - **1.6.1** — connexion protégée (bloc 2, étape 6) : `429` après 5 échecs sur un compte ou 20 depuis une adresse IP.
     - **1.6.0** — routes réservées (bloc 2, étape 5) : routes `/admin/…`, `PATCH /orders/{orderId}`, statut `delivered`.
       Chaque route a une liste de rôles autorisés, `403` sinon. L'identifiant d'un livreur est celui de son compte.
@@ -339,6 +340,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+    patch:
+      summary: Modifier son profil
+      operationId: updateProfile
+      description: Seulement son propre profil (`404` sinon, même pour un admin). Le rôle, l'e-mail et le mot de passe ne sont pas modifiables ici.
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileChanges' }
+      responses:
+        '200':
+          description: Le profil modifié.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnProfile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /drivers/{driverId}/position:
     put:
       summary: Le livreur envoie sa position (toutes les 5 s)
@@ -496,13 +523,43 @@ components:
         tokenType: { type: string, const: Bearer }
         expiresIn: { type: integer, maximum: 900, description: Durée de vie en secondes }
 
+    Phone:
+      type: string
+      description: Chiffres et espaces, `+` possible au début.
+      pattern: '^\+?\d[\d ]{4,17}\d$'
+      example: '06 11 22 33 44'
+
+    ProfileChanges:
+      type: object
+      description: Au moins un des trois champs. Tout autre champ est ignoré, `role` compris.
+      anyOf:
+        - required: [displayName]
+        - required: [phone]
+        - required: [address]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        phone: { $ref: '#/components/schemas/Phone' }
+        address: { type: string, minLength: 1, maxLength: 200 }
+
+    OwnProfile:
+      type: object
+      required: [id, displayName, phone, address, role, memberSince]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        displayName: { type: string }
+        phone: { type: string }
+        address: { type: string }
+        role: { type: string, enum: [client, livreur, admin] }
+        memberSince: { type: string, format: date-time }
+
     NewUser:
       type: object
       required: [displayName, email, phone, address, password]
       properties:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         email: { type: string, format: email, maxLength: 254 }
-        phone: { type: string, minLength: 1, maxLength: 20 }
+        phone: { $ref: '#/components/schemas/Phone' }
         address: { type: string, minLength: 1, maxLength: 200 }
         password: { type: string, format: password, minLength: 12, maxLength: 128, writeOnly: true }
 

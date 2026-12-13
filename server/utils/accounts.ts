@@ -20,13 +20,35 @@ function text(body: Record<string, unknown>, field: string, max: number): string
   return value.trim()
 }
 
+const displayNameOf = (body: Record<string, unknown>) => text(body, 'displayName', 80)
+const addressOf = (body: Record<string, unknown>) => text(body, 'address', 200)
+
+function phoneOf(body: Record<string, unknown>): string {
+  const phone = text(body, 'phone', 20)
+  if (!/^\+?\d[\d ]{4,17}\d$/.test(phone)) throw unprocessable('« phone » doit être un numéro de téléphone (chiffres et espaces, « + » possible au début).')
+  return phone
+}
+
+/** Champs modifiables d'un profil. Un champ absent ne change pas, un champ non prévu est ignoré. */
+export function parseProfileChanges(input: Record<string, unknown>) {
+  const changes = {
+    displayName: input.displayName === undefined ? undefined : displayNameOf(input),
+    phone: input.phone === undefined ? undefined : phoneOf(input),
+    address: input.address === undefined ? undefined : addressOf(input),
+  }
+  if (Object.values(changes).every(v => v === undefined)) {
+    throw unprocessable('Aucun champ modifiable dans la requête : « displayName », « phone » ou « address » attendu.')
+  }
+  return changes
+}
+
 /** Seuls ces champs sont lus. Le rôle n'en fait pas partie : c'est la route qui le décide. */
 export function parseNewUser(input: Record<string, unknown>): NewUser {
-  const displayName = text(input, 'displayName', 80)
+  const displayName = displayNameOf(input)
   const email = text(input, 'email', 254).toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw unprocessable('« email » n\'est pas une adresse valide.')
-  const phone = text(input, 'phone', 20)
-  const address = text(input, 'address', 200)
+  const phone = phoneOf(input)
+  const address = addressOf(input)
 
   const { password } = input
   if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
