@@ -58,7 +58,7 @@ Les rôles autorisés pour chaque route sont dans `server/utils/routeRules.ts` :
 | POST | `/v1/restaurants/{id}/orders` | Créer une commande (`promoCode` facultatif) → 201 |
 | POST | `/v1/orders/{id}/payments` | Payer (en-tête `Idempotency-Key` obligatoire) → 201 |
 | GET | `/v1/orders/{id}/payments` | Paiements d'une commande |
-| POST | `/v1/login` | Se connecter → jeton de 15 minutes |
+| POST | `/v1/login` | Se connecter → jeton de 15 minutes (bloqué 15 minutes après 5 échecs) |
 | POST | `/v1/users` | S'inscrire (rôle `client`) → 201 |
 | GET | `/v1/users/{id}` | Son profil (admin : tous) |
 | PATCH | `/v1/orders/{id}` | Livreur : marquer livrée (`{"status": "delivered"}`) |
@@ -94,7 +94,7 @@ curl -X POST http://localhost:3000/v1/orders/5001/payments \
 pnpm test
 ```
 
-Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 32 tests avec `node --test`.
+Build l'API, la démarre sur une base neuve (dossier temporaire) et lance les 36 tests avec `node --test`.
 
 ## Regénérer les preuves
 

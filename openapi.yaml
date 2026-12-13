@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Miamzy API
-  version: 1.6.0
+  version: 1.6.1
   description: |
     API de livraison de repas Miamzy.
 
@@ -14,6 +14,7 @@ info:
     - **Authentification** : `Authorization: Bearer <jeton>` sur toutes les routes, sauf `POST /login` et `POST /users`. Sinon `401`.
 
     Historique :
+    - **1.6.1** — connexion protégée (bloc 2, étape 6) : `429` après 5 échecs sur un compte ou 20 depuis une adresse IP.
     - **1.6.0** — routes réservées (bloc 2, étape 5) : routes `/admin/…`, `PATCH /orders/{orderId}`, statut `delivered`.
       Chaque route a une liste de rôles autorisés, `403` sinon. L'identifiant d'un livreur est celui de son compte.
     - **1.5.0** — chacun ses commandes (bloc 2, étape 4) : commandes et profils limités à ce que l'utilisateur peut voir, `404` sinon.
@@ -271,7 +272,10 @@ paths:
       summary: Se connecter
       operationId: login
       security: []
-      description: Même réponse 401 que le compte existe ou non.
+      description: |
+        Même réponse `401` que le compte existe ou non.
+        Après 5 échecs sur un compte, ou 20 depuis une adresse IP : `429` + `Retry-After` pendant 15 minutes,
+        même avec le bon mot de passe.
       requestBody:
         required: true
         content:

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { SignJWT, decodeJwt } from 'jose'
 import { ROUTE_RULES } from '../server/utils/routeRules.ts'
+import { LoginGuard } from '../server/utils/loginGuard.ts'
 
 const PORT = 3100 + Math.floor(Math.random() * 800)
 const BASE = `http://localhost:${PORT}/v1`
@@ -22,14 +23,16 @@ let driverToken
 let driver2Token
 let adminToken
 let server
+let serverLogs = ''
 let dataDir
 
 before(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'miamzy-test-'))
   server = spawn(process.execPath, ['.output/server/index.mjs'], {
     env: { ...process.env, PORT: String(PORT), DB_PATH: join(dataDir, 'db.sqlite'), RATE_LIMIT_MAX: String(RATE_LIMIT_MAX), DEMO_PASSWORD, JWT_SECRET, JWT_TTL_S: '900' },
-    stdio: 'inherit',
+    stdio: ['ignore', 'pipe', 'pipe'],
   })
+  for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => { serverLogs += chunk })
   for (let i = 0; i < 100; i++) {
     try {
       await fetch(`${BASE}/users/1`, { headers: { 'X-Api-Key': 'warmup' } })
@@ -539,4 +542,57 @@ test('seul un admin crée un admin ou promeut un compte', async () => {
   assert.equal(query('SELECT role FROM users WHERE id = ?', account.id)[0].role, 'admin')
   assertProblem(await patch(admin, '/admin/users/999999', { role: 'admin' }), 404)
   assertProblem(await patch(admin, path, { role: 'chef' }), 422)
+})
+
+// --- Bloc 2, étape 6 : une connexion qu'on ne peut pas forcer ---
+
+test('5 échecs sur un compte → 429 + Retry-After, même avec le bon mot de passe, et les échecs sont journalisés', async () => {
+  const input = newUser()
+  await client(null)('/users', { method: 'POST', body: input })
+  const wrong = `mauvais-${randomUUID()}`
+
+  for (let i = 0; i < 5; i++) assertProblem(await login(input.email, wrong), 401)
+  const sixth = await login(input.email, wrong)
+  assertProblem(sixth, 429)
+  const retryAfter = Number(sixth.headers.get('retry-after'))
+  assert.ok(retryAfter > 0 && retryAfter <= 900)
+
+  assertProblem(await login(input.email, input.password), 429)
+  assertProblem(await login(input.email.toUpperCase(), input.password), 429)
+  assert.equal((await login('client2@miamzy.test')).status, 200)
+
+  const lines = serverLogs.split('\n').filter(l => l.includes(input.email)).map(l => JSON.parse(l))
+  assert.deepEqual(lines.map(l => [l.event, l.failures, l.locked]), [1, 2, 3, 4, 5].map(n => ['login_failed', n, n === 5]))
+  assert.ok(!serverLogs.includes(wrong) && !serverLogs.includes(input.password))
+})
+
+test('10 essais envoyés en même temps : 5 seulement sont vérifiés, pour un e-mail inconnu aussi', async () => {
+  const email = `inconnu-${randomUUID()}@example.com`
+  const statuses = (await Promise.all(Array.from({ length: 10 }, () => login(email, 'mauvais-mot-de-passe')))).map(r => r.status)
+  assert.deepEqual(statuses.sort(), [...Array(5).fill(401), ...Array(5).fill(429)])
+})
+
+test('le blocage se termine après le délai, et une connexion réussie remet le compteur à zéro', () => {
+  const guard = new LoginGuard(3, 1000)
+  assert.deepEqual([guard.reserve('a', 0), guard.reserve('a', 0), guard.reserve('a', 500)], [0, 0, 0])
+  assert.equal(guard.reserve('a', 600), 1)
+  assert.equal(guard.reserve('b', 600), 0)
+  assert.equal(guard.reserve('a', 1500), 0)
+  guard.reset('a')
+  assert.equal(guard.failures('a'), 0)
+})
+
+// À garder en dernier : il bloque les connexions depuis cette adresse IP.
+test('un mot de passe essayé sur beaucoup de comptes est bloqué par IP, même en changeant les en-têtes', async () => {
+  const statuses = []
+  for (let i = 0; i < 25; i++) {
+    const res = await fetch(`http://127.0.0.1:${PORT}/v1/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': randomUUID(), 'X-Forwarded-For': `10.0.0.${i}` },
+      body: JSON.stringify({ email: `cible-${i}@example.com`, password: 'azerty123456' }),
+    })
+    statuses.push(res.status)
+  }
+  assert.ok(statuses.filter(s => s === 401).length <= 20)
+  assert.equal(statuses.at(-1), 429)
 })

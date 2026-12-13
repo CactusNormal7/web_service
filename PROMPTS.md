@@ -326,3 +326,30 @@ feat(tp2): réserve les routes selon le rôle
 **Changements effectués** : commit de l'étape 5, puis push sur `origin/main`.
 
 **Commit** : celui du prompt 26.
+
+## Prompt 29 — 13/12/2026
+> tout à l'air OK
+>
+> code + capture
+
+**Changements effectués**
+- Étape 6 :
+  - `server/utils/loginGuard.ts` : compte les échecs de connexion par compte (5) et par adresse IP (20), puis bloque 15 minutes.
+  - `server/routes/v1/login.post.ts` : 429 + `Retry-After` pendant le blocage, échecs écrits dans les journaux sans le mot de passe.
+  - `openapi.yaml` (1.6.1), `DECISIONS.md` et `README.md` mis à jour.
+  - `tests/api.test.mjs` : 4 tests ajoutés, 36 sur 36 passent.
+- `preuves/bloc2/case_6/` : `serie_appels.png`, `journaux.png` et `preuve.md`. Images générées à partir de vraies requêtes `curl`.
+
+**Commit**
+```
+feat(tp2): bloque la connexion après 5 échecs
+```
+
+## Prompt 30 — 13/12/2026
+> y
+
+(Accord pour commiter et pousser l'étape 6.)
+
+**Changements effectués** : commit de l'étape 6, puis push sur `origin/main`.
+
+**Commit** : celui du prompt 29.

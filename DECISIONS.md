@@ -132,3 +132,13 @@ Une ligne = une décision + son « parce que ».
 - **Date de livraison dans une colonne à part (`delivered_at`)**, parce que SQLite ne sait pas modifier la contrainte sur `status` sans recréer la table. L'API renvoie `status: delivered`.
 - **L'identifiant d'un livreur est maintenant celui de son compte** (avant : 20 livreurs simulés), parce qu'il faut savoir que c'est bien lui qui envoie sa position. Un client ne suit que le livreur de sa commande en cours.
 - **Limites connues** : un changement de rôle attend le prochain jeton (15 minutes au plus), et aucune route ne permet encore d'attribuer une livraison ni de retirer le rôle admin.
+
+## Étape 6 — Une connexion qu'on ne peut pas forcer
+- **Les échecs sont comptés par compte et par adresse IP**, parce que les deux attaques existent : beaucoup de mots de passe sur un compte, ou un mot de passe sur beaucoup de comptes.
+- **5 échecs par compte, 20 par IP, puis 15 minutes de blocage (429 + `Retry-After`)**, parce qu'un humain se trompe rarement 5 fois, et qu'un script tombe à 20 essais par heure sur un compte. La limite par IP est plus large, car une école partage souvent une seule IP.
+- **La limite du TP 1 ne suffit pas**, parce qu'elle laisse 100 essais par minute et compte par `X-Api-Key`, que l'attaquant change quand il veut. Ici, on prend l'adresse réelle de la connexion.
+- **Pendant le blocage, même le bon mot de passe est refusé**, parce que sinon l'attaquant saurait qu'il l'a trouvé.
+- **Un e-mail inconnu est bloqué de la même façon**, parce que sinon le 429 dirait quels comptes existent.
+- **L'essai est compté avant de vérifier le mot de passe**, parce que sinon 100 requêtes envoyées en même temps passeraient toutes.
+- **Les échecs sont écrits dans les journaux (e-mail, IP, nombre d'échecs), jamais le mot de passe essayé**, parce qu'il est souvent presque le bon.
+- **Limites connues** : quelqu'un peut bloquer exprès le compte d'un autre pendant 15 minutes. Les compteurs sont en mémoire : ils repartent à zéro au redémarrage, et il faudrait Redis avec plusieurs serveurs. Derrière un proxy, il faudrait lire l'IP qu'il transmet.
